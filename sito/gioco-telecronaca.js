@@ -1,0 +1,139 @@
+// gioco-telecronaca.js — telecronaca a voce in italiano (thread gameplay).
+// Usa la sintesi vocale del telefono (Web Speech API, voce italiana di Android/Google): nessun file audio,
+// i nomi dei giocatori e delle nazioni si pronunciano al volo. Se il dispositivo non ha voci, resta muta.
+// Frasi brevi, tante varianti, una sola alla volta: gli eventi grandi hanno sempre la loro, i piccoli solo a volte.
+
+const CHIAVE = 'tappi-telecronaca';
+const sintesi = typeof speechSynthesis !== 'undefined' ? speechSynthesis : null;
+let attiva = (() => { try { return localStorage.getItem(CHIAVE) !== 'no'; } catch { return true; } })();
+let voce = null, ultimaFrase = 0, ultimoTesto = '';
+
+function scegliVoce() {
+  if (!sintesi) return null;
+  const v = sintesi.getVoices().filter((x) => /^it(-|_|$)/i.test(x.lang));
+  // preferenze: voce Google o "naturale"/"enhanced", poi una qualsiasi italiana
+  voce = v.find((x) => /google/i.test(x.name)) || v.find((x) => /natural|enhanced|premium|neural/i.test(x.name)) || v[0] || null;
+  return voce;
+}
+if (sintesi) { scegliVoce(); sintesi.addEventListener?.('voiceschanged', scegliVoce); }
+
+export const disponibile = () => !!sintesi || !!clip || typeof Audio !== 'undefined';
+export const telecronacaAttiva = () => attiva;
+export function attivaTelecronaca(si) {
+  attiva = !!si;
+  try { localStorage.setItem(CHIAVE, attiva ? 'si' : 'no'); } catch {}
+  if (!attiva) zitto();
+}
+export function zitto() { try { sintesi?.cancel(); } catch {} try { inCorso?.ferma(); } catch {} inCorso = null; }
+
+/** Da chiamare in un gesto (tocco): alcuni browser sbloccano la voce solo così. */
+export function sblocca() {
+  if (!sintesi || !attiva) return;
+  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'it-IT'; sintesi.speak(u); } catch {}
+}
+
+const a = (lista) => lista[Math.floor(Math.random() * lista.length)];
+const cm = (d) => {
+  if (d == null) return '';
+  const c = d * 100;
+  if (c < 0.1) return 'meno di un millimetro';
+  if (c < 1) { const mm = Math.round(c * 10); return mm === 1 ? 'un millimetro' : `${mm} millimetri`; }
+  return `${String(Math.round(c * 10) / 10).replace('.', ',')} centimetri`;
+};
+
+// frasi per tipo di evento; n = nome del giocatore (di solito la nazione)
+const FRASI = {
+  perfetto: (n, e) => a([`Incredibile! ${n} a ${cm(e.distanza)} dal muro! Perfetto!`, `Ma che tiro! ${n} bacia la gomma, perfetto!`,
+    `Signori, questo è un capolavoro! ${n}, tiro perfetto!`, `Da non credere! ${n} si ferma a un soffio dal muro!`]),
+  fascia3: (n) => a([`${n} nella zona rossa, tre punti!`, `Bellissimo! ${n} prende il tre!`, `Wow, ${n}! Tre punti pesanti.`, `Che precisione, ${n}! Fascia da tre.`]),
+  carambola: (n) => a([`Carambolaaa! ${n} manda in tilt la pista!`, `Che carambola! Tappi dappertutto!`, `${n} fa il biliardo! Carambola!`]),
+  bocciata: (n, e) => a([`Bocciata! ${n} spazza via l'avversario!`, `Boom! ${n} colpisce e porta via${e.punti < 0 ? ` ${-e.punti} punti` : ''}!`,
+    `Che bocciata di ${n}! Il pubblico è in piedi!`, `Colpito e affondato! Bocciata di ${n}!`]),
+  scontro: (n) => a([`Scontro tra tappi!`, `Crash! ${n} va dritto addosso!`, `Che botta!`]),
+  rimbalzo: (n) => a([`Rimbalza sulla gomma e resta dentro! Bravo ${n}!`, `Troppo forte, ma la gomma lo salva!`, `${n} sfrutta il rimbalzo!`]),
+  sponda: (n) => a([`Di sponda! Che geometria, ${n}!`, `${n} gioca di sponda, e va a segno!`]),
+  sorpasso: (n) => a([`Sorpasso! Adesso è ${n} in punto!`, `${n} passa davanti!`, `Cambia tutto: ${n} in punto!`]),
+  autogol: (n) => a([`Oh no, ${n} colpisce il suo tappo!`, `Autogol per ${n}! Che sfortuna.`]),
+  fuori: (n) => a([`Fuori! Peccato per ${n}.`, `${n} esagera, tappo fuori.`, `Niente da fare, è fuori.`]),
+  corto: (n) => a([`Corto! Serviva più elastico, ${n}.`, `Troppo timido, ${n}!`]),
+  jackpot: (n) => a([`JACKPOT! ${n} mette tutti i tappi nella zona rossa! Leggendario!`, `Jackpot! Cinque tappi da tre per ${n}! Non si era mai visto!`]),
+  cappotto: (n) => a([`Cappotto! ${n} lascia l'avversario a zero!`, `${n} non lascia nemmeno le briciole! Cappotto!`]),
+  matchPoint: (n, e) => a([`Match point! ${e.sottotitolo || ''}`, `Attenzione, siamo al match point!`, `Si decide tutto qui: match point!`]),
+  vittoria: (n, e) => a([`È finita! Vince ${n}! ${e.punti ?? ''} punti!`, `${n} campione! Che partita, signori!`, `Vittoria per ${n}! Il pubblico esplode!`]),
+  turno: (n) => a([`Tocca a ${n}.`, `Ora ${n}.`, `Pronto ${n}.`, `Vediamo ${n}.`]),
+  fineMano: (n, e) => e.sottotitolo ? `Fine della mano. ${e.sottotitolo.replace(/·/g, ',')}` : 'Fine della mano.',
+  inizio: (n, e) => a([`Benvenuti all'arena dei tappi! Oggi ${e.sottotitolo}. Si gioca a ${e.punti} punti!`, `Buonasera e benvenuti! ${e.sottotitolo}: chi arriva a ${e.punti} vince!`]),
+  mano: (n, e) => a([`Mano numero ${e.punti}. Si riparte!`, `Comincia la mano ${e.punti}.`]),
+};
+// i piccoli parlano solo a volte, per non riempire tutto di voce
+const PROBABILITA = { scontro: 0.45, rimbalzo: 0.6, sponda: 0.7, sorpasso: 0.7, autogol: 0.8, fuori: 0.5, corto: 0.4, turno: 0.3, fascia3: 0.8 };
+const GRANDI = new Set(['perfetto', 'carambola', 'bocciata', 'jackpot', 'cappotto', 'vittoria', 'matchPoint', 'inizio']);
+
+// ---------------------------------------------------------------- voce registrata
+// Frasi registrate da un telecronista: un file per tipo di evento (audio/telecronaca/<tipo>.mp3) con le frasi
+// una dopo l'altra; elenco.json dice dove sta ognuna: { tipo: { file, clip: [[inizio s, durata s], ...] } }.
+// Hanno la precedenza sulla sintesi vocale; se mancano (o il file non si carica) parla la voce del telefono.
+// Si suonano con un <audio> per file (mp3 a bitrate costante, quindi il salto al punto giusto è preciso):
+// niente decodifica in memoria di tutti i file, che sul telefono peserebbe decine di MB.
+let clip = null, ultimoClip = 0, ultimoPezzo = '';
+let inCorso = null; // { ferma(), fine (ms) }
+const urlBase = new URL('./audio/telecronaca/', import.meta.url);
+fetch(new URL('elenco.json', urlBase)).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && typeof j === 'object') clip = j; }).catch(() => {});
+const lettori = new Map(); // file -> HTMLAudioElement
+function lettore(file) {
+  if (!lettori.has(file)) { const au = new Audio(new URL(file, urlBase).href); au.preload = 'auto'; lettori.set(file, au); }
+  return lettori.get(file);
+}
+function suonaClip(e, grande) {
+  const voce = clip?.[e.tipo];
+  const lista = voce?.clip;
+  if (!Array.isArray(lista) || !lista.length || typeof Audio === 'undefined') return false;
+  const ora = performance.now();
+  const occupato = inCorso && ora < inCorso.fine;
+  if (occupato && !grande && ora - ultimoClip < 3000) return true; // un piccolo non interrompe
+  let i = Math.floor(Math.random() * lista.length);
+  if (lista.length > 1 && `${e.tipo}${i}` === ultimoPezzo) i = (i + 1) % lista.length;
+  ultimoPezzo = `${e.tipo}${i}`; ultimoClip = ora;
+  const [inizio, durata] = lista[i];
+  try { inCorso?.ferma(); } catch {}
+  try {
+    const au = lettore(voce.file);
+    let t = 0;
+    const via = () => { clearTimeout(t); t = setTimeout(() => au.pause(), (durata + 0.08) * 1000); au.play().catch(() => {}); };
+    au.pause();
+    au.currentTime = inizio;
+    if (au.seeking) au.addEventListener('seeked', via, { once: true }); else via();
+    inCorso = { ferma() { clearTimeout(t); au.removeEventListener('seeked', via); au.pause(); }, fine: ora + durata * 1000 + 300 };
+  } catch (err) { console.error(err); return false; }
+  return true;
+}
+export const voceRegistrata = () => !!clip;
+
+/** Commenta un evento (stesso formato degli eventi del tabellone). */
+export function commenta(e) {
+  if (!attiva || !e?.tipo) return;
+  const grandeC = GRANDI.has(e.tipo);
+  if (clip?.[e.tipo]) {
+    if (!grandeC && Math.random() > (PROBABILITA[e.tipo] ?? 0.6)) return;
+    suonaClip(e, grandeC); return;
+  }
+  if (clip) return; // con la voce registrata non si mescola la voce del telefono (es. 'turno' ha il nome)
+  if (!sintesi) return;
+  const f = FRASI[e.tipo]; if (!f) return;
+  const grande = GRANDI.has(e.tipo);
+  if (!grande && Math.random() > (PROBABILITA[e.tipo] ?? 0.6)) return;
+  const ora = performance.now();
+  // un piccolo non interrompe il cronista che sta parlando; un grande sì
+  if (!grande && sintesi.speaking && ora - ultimaFrase < 2500) return;
+  let testo = f(e.giocatore?.nome || '', e).replace(/\s+/g, ' ').trim();
+  if (testo === ultimoTesto) testo = f(e.giocatore?.nome || '', e);
+  ultimoTesto = testo; ultimaFrase = ora;
+  try {
+    if (grande) sintesi.cancel();
+    const u = new SpeechSynthesisUtterance(testo);
+    u.lang = 'it-IT'; if (voce || scegliVoce()) u.voice = voce;
+    // tono da telecronista: più veloce e acuto quando c'è da urlare
+    u.rate = grande ? 1.12 : 1.05; u.pitch = grande ? 1.15 : 1; u.volume = 1;
+    sintesi.speak(u);
+  } catch (err) { console.error(err); }
+}

@@ -1,0 +1,1064 @@
+// gioco.js — gameplay e integrazione (regole, turni, comandi, punteggio, menu, HUD).
+// Interfacce attese dagli altri moduli: docs/gioco.md. Ogni modulo mancante è sostituito
+// dal segnaposto in gioco-segnaposti.js, così il gioco resta giocabile.
+import * as THREE from 'three';
+import * as S from './gioco-segnaposti.js';
+import * as suoni from './gioco-suoni.js';
+import * as spett from './gioco-spettacolo.js';
+import * as tele from './gioco-telecronaca.js';
+import { avviaIntro } from './gioco-intro.js';
+import * as inni from './gioco-inni.js';
+
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const limita = (v, a, b) => Math.max(a, Math.min(b, v));
+// Misure a tre decimali (richiesta della persona): 6,103 cm; da 1 m in su 1,254 m.
+// I confronti usano la stessa precisione: distanze arrotondate al millesimo di centimetro.
+const fmt = (d) => d == null ? 'fuori' : d < 1 ? `${(d * 100).toFixed(3).replace('.', ',')} cm` : `${d.toFixed(3).replace('.', ',')} m`;
+const millesimi = (d) => d == null ? null : Math.round(Math.max(0, d) * 1e5) / 1e5;
+const attendi = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const LANCI = 5;             // lanci per giocatore (= manche regolari)
+const ANGOLO_MAX = 0.35;     // rad
+const CHIAVE_MENU = 'tappi-menu';
+
+// ---------------------------------------------------------------- moduli
+async function carica(nome, export_) {
+  try {
+    const m = await import(`./${nome}.js`);
+    if (m[export_]) return m;
+    console.warn(`${nome}.js non ha ${export_}: uso il segnaposto`);
+  } catch (e) { console.warn(`${nome}.js non caricato: uso il segnaposto`, e); }
+  return null;
+}
+const [mA, mF, mT, mB, mC] = await Promise.all([
+  carica('ambiente', 'creaAmbiente'), carica('fisica', 'creaFisica'), carica('tappi', 'creaTappo'),
+  carica('bot', 'creaBot'), carica('classifiche', 'Classifiche'),
+]);
+const A = mA || S, F = mF || S, T = mT || S, B = mB || S;
+{ // riga di stato dei moduli: compare solo se qualcosa non si è caricato
+  const mancanti = [['ambiente', mA], ['fisica', mF], ['tappi', mT], ['bot', mB], ['classifiche', mC]].filter(([, m]) => !m).map(([n]) => n);
+  $('moduli').textContent = mancanti.length ? `Non caricati: ${mancanti.join(', ')} (uso una versione semplice)` : '';
+  $('moduli').hidden = !mancanti.length;
+}
+
+const DUREZZE = (mF?.DUREZZE_ELASTICO || S.DUREZZE_ELASTICO).map((d) => ({ id: d.id, nome: d.nome }));
+const DUREZZA_STD = 3;
+const VARIANTI = (T.TIPI_TAPPO || S.TIPI_TAPPO).map((t) => ({ id: t.id, nome: t.nome, colore: t.colore }));
+const LIVELLI = (mB?.LIVELLI_BOT || S.LIVELLI_BOT).map((l) => ({ ...l, id: String(l.id) }));
+const STILI = (mB?.STILI_BOT || []).map((x) => ({ id: x.id, nome: x.nome, daLivello: x.daLivello ?? 1 }));
+const LIVELLO_STD = LIVELLI[Math.max(0, Math.floor(LIVELLI.length / 2) - 1)].id;
+const ALIAS_LIVELLI = { facile: '2', medio: '4', difficile: '6', campione: '10' };
+
+// Set di tappi: oggi gli stati, in futuro altri (marchi, stati non riconosciuti...).
+// tappi.js può esportare SET_TAPPI = [{ id, nome, elementi: [{ id, nome }] }]; altrimenti uso STATI.
+function setTappi() {
+  if (mT?.elencoSet && mT?.elementiSet) {
+    const l = mT.elencoSet().map((x) => ({ id: x.id, nome: x.nome, elementi: mT.elementiSet(x.id).map((e) => ({ id: e.id, nome: e.nome })) })).filter((x) => x.elementi.length);
+    if (l.length) return l;
+  }
+  if (Array.isArray(mT?.SET_TAPPI) && mT.SET_TAPPI.length) {
+    return mT.SET_TAPPI.map((s) => ({ id: s.id, nome: s.nome, elementi: (s.elementi || s.voci || []).map((e) => ({ id: e.id ?? e.codice, nome: e.nome })) }));
+  }
+  const stati = (mT?.STATI || S.STATI).map((s) => ({ id: s.codice ?? s.id, nome: s.nome }));
+  return [{ id: 'stati', nome: 'Stati del mondo', elementi: stati }];
+}
+const SET = setTappi();
+const elementoSet = (setId, id) => SET.find((s) => s.id === setId)?.elementi.find((e) => e.id === id);
+
+function bandieraURL(setId, id) {
+  try {
+    // icona "tappo in 3D" di tappi.js (gonna zigrinata e luce); se manca, la faccia piatta
+    let r = null;
+    try { r = mT?.iconaTappoSet?.({ set: setId, elemento: id }, 48) ?? null; } catch { r = null; }
+    if (!r) r = mT?.facciaCanvas ? mT.facciaCanvas({ set: setId, elemento: id }, 96)
+      : setId === 'stati' && !mT?.STATI ? S.disegnaBandiera(id) : null;
+    if (!r) return null;
+    return typeof r === 'string' ? r : r.toDataURL?.() ?? null;
+  } catch { return null; }
+}
+
+// ---------------------------------------------------------------- scena
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+document.body.prepend(renderer.domElement);
+(mA?.configuraRenderer)?.(renderer);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.01, 60);
+
+let amb;
+// arena (sfondo del campo): scelta nel menu, 'caso' = una a caso a ogni partita
+const CHIAVE_ARENA = 'tappi-arena';
+let sceltaArena = (() => { try { return localStorage.getItem(CHIAVE_ARENA) || 'caso'; } catch { return 'caso'; } })();
+try { amb = A.creaAmbiente(scene, { lunghezza: 3, larghezza: 0.6, camera, renderer, arena: sceltaArena }); }
+catch (e) { console.error('creaAmbiente ha dato errore, uso il segnaposto', e); amb = S.creaAmbiente(scene, {}); }
+
+// Spettacolo stile flipper (gioco-spettacolo.js): eventi del tiro al tabellone, alla scena, ai suoni e al display
+const schermo = spett.creaSchermo(document.getElementById('gioco') || document.body);
+const regia = spett.creaRegia({
+  // false = niente tabellone da flipper: allora la scritta va sullo schermo
+  tabellone: (e) => { P.ultimoEvento = e; if (!amb.tabellone?.evento) return false; amb.tabellone.evento(e); },
+  festeggia: (e) => amb.festeggia?.(e),
+  suono: (tipo, k) => suoni.spettacolo?.(tipo, k),
+  cue: (nome, info, tipo) => suoni.cue?.(nome, info, tipo),
+  voce: (e) => parla(e),
+  schermo: (e) => schermo.mostra(e),
+  inizioGrande: () => { if (amb.tabellone?.evento) vistaTabellone(); },
+  fineGrandi: () => { if (P.fase === 'attesa' || P.fase === 'fineManche' || P.fase === 'fine') vista('alto'); },
+  pulisci: () => schermo.nascondi(),
+});
+// telecronaca a voce: tace se il suono è spento
+function parla(e) { if (suoni.suonoAttivo()) tele.commenta(e); }
+// camera sul tabellone per gli eventi grandi ('tabellone' se l'ambiente la offre, se no 'arena')
+function vistaTabellone() {
+  try { if (tc?.impostaVista) { try { tc.impostaVista('tabellone'); return; } catch {} tc.impostaVista('arena'); return; } } catch {}
+}
+const zMuro = amb.zMuro ?? 4, larghezza = amb.larghezza ?? 0.6;
+
+let fis;
+try { fis = F.creaFisica({ zMuro, larghezza, sponde: 'rimbalzo' }); } catch (e) { console.error(e); fis = S.creaFisica({ zMuro, larghezza }); }
+
+// legno della tavola: aspetto da ambiente.js, attrito e nodi da fisica.js
+const LEGNI = (mA?.LEGNI || mF?.LEGNI || []).map((l) => ({ id: l.id, nome: l.nome }));
+const CHIAVE_LEGNO = 'tappi-legno';
+let sceltaLegno = (() => { try { return localStorage.getItem(CHIAVE_LEGNO) || 'caso'; } catch { return 'caso'; } })();
+const tavola = { legno: null, nodi: [] };
+function preparaTavola() {
+  if (!LEGNI.length) return;
+  // in rete la tavola (legno e seme) la decide chi ha creato la stanza: uguale sui due telefoni
+  const fissa = P.rete?.config?.tavola;
+  const id = fissa?.legno && LEGNI.some((l) => l.id === fissa.legno) ? fissa.legno
+    : LEGNI.some((l) => l.id === sceltaLegno) ? sceltaLegno : LEGNI[Math.floor(Math.random() * LEGNI.length)].id;
+  try { amb.impostaLegno?.(id, fissa?.seme ?? 1 + Math.floor(Math.random() * 9999)); } catch (e) { console.error(e); }
+  tavola.legno = id; tavola.nodi = amb.nodi || [];
+  const irr = amb.irregolarita;
+  tavola.oggetto = irr ? { legno: id, ...irr } : { legno: id, nodi: tavola.nodi };
+  if (irr?.nodi) tavola.nodi = irr.nodi;
+  try { fis.impostaTavola?.(tavola.oggetto); } catch (e) { console.error(e); }
+  scegliArena();
+}
+const arenaValida = (id) => !!amb.arene?.some((a) => a.id === id);
+const arenaACaso = () => { const l = amb.arene || []; return l.length ? l[Math.floor(Math.random() * l.length)].id : 'spiaggia'; };
+// Arena della partita: in rete la decide chi ha creato la stanza; nei tornei la finale si gioca allo stadio
+// e i tornei delle regioni italiane in piazza; altrimenti quella scelta nel menu (o una a caso).
+function scegliArena() {
+  if (typeof amb.impostaArena !== 'function') return;
+  const c = P.torneo?.config;
+  let id = P.rete?.config?.tavola?.arena;
+  if (!arenaValida(id) && c) {
+    const testo = `${c.fase || ''} ${c.titolo || ''}`;
+    const finale = /finale/i.test(testo) && !/semifinal|quarti|ottavi|sedicesimi|3°|terzo|fase finale/i.test(testo);
+    if (finale && arenaValida('stadio')) id = 'stadio';
+    else if ((c.giocatori || []).every((g) => g.set === 'regioniItaliane') && arenaValida('piazza')) id = 'piazza';
+  }
+  if (!arenaValida(id)) id = arenaValida(sceltaArena) ? sceltaArena : arenaACaso();
+  if (id !== amb.arena) Promise.resolve(amb.impostaArena(id)).catch((e) => console.error(e));
+}
+
+// telecamera: quella dell'ambiente se c'è, altrimenti la mia
+const VISTE = {
+  lancio: [[0, 0.32, -1.0], [0, 0, zMuro * 0.35]],
+  muro: [[0.25, 0.55, zMuro - 0.9], [0, 0, zMuro - 0.2]],
+  alto: [[0, 1.1, zMuro - 0.42], [0, 0, zMuro - 0.4]],
+};
+const cam = { pos: new THREE.Vector3(...VISTE.lancio[0]), guarda: new THREE.Vector3(...VISTE.lancio[1]), pObj: new THREE.Vector3(...VISTE.lancio[0]), gObj: new THREE.Vector3(...VISTE.lancio[1]), segui: null };
+const tc = amb.telecamera;
+function vista(nome) {
+  if (tc?.impostaVista) { try { tc.impostaVista(nome); return; } catch {} }
+  cam.segui = null; cam.pObj.set(...VISTE[nome][0]); cam.gObj.set(...VISTE[nome][1]);
+}
+function segui(mesh) {
+  if (tc?.segui) { tc.segui(mesh); return; }
+  cam.segui = mesh;
+}
+function aggiornaCamera(dt) {
+  if (tc?.impostaVista) return; // la muove l'ambiente in aggiorna(dt)
+  if (cam.segui) {
+    const p = cam.segui.position;
+    cam.pObj.set(p.x * 0.5, 0.28, Math.min(p.z - 0.55, zMuro - 0.35));
+    cam.gObj.set(p.x * 0.5, 0, Math.min(p.z + 0.5, zMuro));
+  }
+  const a = 1 - Math.exp(-4 * dt);
+  cam.pos.lerp(cam.pObj, a); cam.guarda.lerp(cam.gObj, a);
+  camera.position.copy(cam.pos); camera.lookAt(cam.guarda);
+}
+vista('lancio');
+
+// linea di mira
+const mira = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
+  new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 0.04, gapSize: 0.03, transparent: true, opacity: 0.8 }));
+mira.visible = false; scene.add(mira);
+
+function ridimensiona() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+}
+addEventListener('resize', ridimensiona);
+
+// ---------------------------------------------------------------- classifiche
+let cl = null;
+try { cl = mC ? (mC.classifiche || mC.default || new mC.Classifiche()) : null; } catch (e) { console.error(e); }
+const reg = {
+  inizia(giocatori) {
+    try { return cl?.iniziaPartita({ giocatori: giocatori.map((g) => ({ id: g.id, nome: g.nome, tipo: g.remoto ? 'online' : g.tipo, livello: g.livello })), modalita: 'classica', lanciPerGiocatore: LANCI, lunghezzaPista: zMuro }); }
+    catch (e) { console.error(e); }
+  },
+  lancio(e) { try { return cl?.registraLancio(e); } catch (x) { console.error(x); } },
+  fine(vincitore, giocatori) {
+    try { if (cl) return cl.terminaPartita({ vincitori: [vincitore.id], punteggi: Object.fromEntries(giocatori.map((g) => [g.id, { punti: g.punti }])) }); } catch (e) { console.error(e); }
+    S.registraPartita({ data: new Date().toISOString(), vincitore: vincitore.nome, giocatori: giocatori.map((g) => ({ nome: g.nome, punti: g.punti })) });
+  },
+  mostra() {
+    if (cl && mC.mostraClassifiche) { mC.mostraClassifiche(cl, {}); return; }
+    S.mostraClassifica($('classificaCorpo')); $('classifica').hidden = false;
+  },
+};
+
+// ---------------------------------------------------------------- menu
+const NOMI_DEFAULT = ['Tu', 'Amico 2', 'Amico 3', 'Amico 4'];
+const STATI_DEFAULT = ['IT', 'FR', 'BR', 'JP', 'DE', 'ES', 'AR', 'US'];
+let righe = (() => {
+  try { const r = JSON.parse(localStorage.getItem(CHIAVE_MENU)); if (Array.isArray(r) && r.length >= 2) return r; } catch {}
+  return [
+    { nome: '', tipo: 'umano', set: SET[0].id, elemento: 'IT', variante: VARIANTI[0].id },
+    { nome: '', tipo: LIVELLO_STD, set: SET[0].id, elemento: 'FR', variante: VARIANTI[0].id },
+  ];
+})();
+
+function elementoLibero(setId, i) {
+  const el = SET.find((s) => s.id === setId)?.elementi || [];
+  const usati = new Set(righe.map((r) => r.elemento));
+  return (STATI_DEFAULT.map((c) => el.find((e) => e.id === c)).find((e) => e && !usati.has(e.id)) || el[i % el.length])?.id;
+}
+
+// riepilogo della sfida nella schermata principale: bandiere, nomi, livello dei bot
+function disegnaSfida() {
+  const pezzi = righe.map((r) => {
+    const url = bandieraURL(r.set, r.elemento);
+    const nome = (r.nome || '').trim() || elementoSet(r.set, r.elemento)?.nome || '';
+    const chi = r.tipo === 'umano' ? 'Persona' : `Bot livello ${r.tipo}`;
+    return `<span class="g">${url ? `<img src="${url}" alt="">` : ''}<span><span class="nome">${esc(nome)}</span><span class="liv">${esc(chi)}</span></span></span>`;
+  });
+  $('sfidaVs').innerHTML = pezzi.join('<span class="contro">VS</span>');
+}
+const mostraSetup = (si) => { $('home').hidden = !!si; $('setup').hidden = !si; $('menu').scrollTop = 0; };
+$('sfida').onclick = () => mostraSetup(true);
+$('setupIndietro').onclick = () => mostraSetup(false);
+$('setupGioca').onclick = () => { mostraSetup(false); iniziaPartita(); };
+
+function disegnaMenu() {
+  for (const r of righe) {
+    if (!SET.some((s) => s.id === r.set)) r.set = SET[0].id;
+    if (!elementoSet(r.set, r.elemento)) r.elemento = SET.find((s) => s.id === r.set).elementi[0]?.id;
+    if (!VARIANTI.some((v) => v.id === r.variante)) r.variante = VARIANTI[0].id;
+    if (r.stile && !STILI.some((x) => x.id === r.stile && x.daLivello <= +r.tipo)) r.stile = '';
+    if (r.tipo !== 'umano' && !LIVELLI.some((l) => l.id === r.tipo)) r.tipo = LIVELLI.some((l) => l.id === ALIAS_LIVELLI[r.tipo]) ? ALIAS_LIVELLI[r.tipo] : LIVELLO_STD;
+  }
+  const opt = (lista, sel) => lista.map((o) => `<option value="${esc(o.id)}"${o.id === sel ? ' selected' : ''}>${esc(o.nome)}</option>`).join('');
+  // liste lunghe con codici "PAESE-..." (regioni europee): raggruppate per paese, in ordine alfabetico
+  const optElementi = (lista, sel) => {
+    const conPaese = (o) => /^[A-Z]{2}-/.test(o.id);
+    if (lista.length <= 30 || lista.filter(conPaese).length < lista.length / 2) return opt(lista, sel);
+    const gruppi = new Map(), ALTRI = '~';
+    for (const o of lista) { const p = conPaese(o) ? o.id.slice(0, 2) : ALTRI; if (!gruppi.has(p)) gruppi.set(p, []); gruppi.get(p).push(o); }
+    if (gruppi.size < 3) return opt(lista, sel);
+    const nomePaese = (p) => { if (p === ALTRI) return 'Isole e territori'; try { return mT?.nomeStato?.(p) || p; } catch { return p; } };
+    return [...gruppi].map(([p, l]) => [nomePaese(p), l, p === ALTRI]).sort((a, b) => a[2] - b[2] || a[0].localeCompare(b[0], 'it'))
+      .map(([n, l]) => `<optgroup label="${esc(n)}">${opt([...l].sort((a, b) => a.nome.localeCompare(b.nome, 'it')), sel)}</optgroup>`).join('');
+  };
+  $('giocatori').innerHTML = righe.map((r, i) => {
+    const url = bandieraURL(r.set, r.elemento);
+    const set = SET.find((s) => s.id === r.set);
+    const nomeEl = elementoSet(r.set, r.elemento)?.nome || '';
+    const campi = [
+      SET.length > 1 ? `<select data-k="set" aria-label="Set di tappi">${opt(SET, r.set)}</select>` : '',
+      `<select data-k="elemento" aria-label="${esc(set.nome)}"${SET.length > 1 ? '' : ' class="tutta"'}>${optElementi(set.elementi, r.elemento)}</select>`,
+      r.tipo !== 'umano' && STILI.length ? `<select data-k="stile" class="tutta" aria-label="Stile del bot">${opt([{ id: '', nome: 'Stile a caso' }, ...STILI.filter((x) => x.daLivello <= +r.tipo).map((x) => ({ id: x.id, nome: 'Stile: ' + x.nome }))], r.stile || '')}</select>` : '',
+      VARIANTI.length > 1 ? `<select data-k="variante" class="tutta" aria-label="Tipo di tappo">${opt(VARIANTI, r.variante)}</select>` : '',
+    ].join('');
+    return `<div class="giocatore" data-i="${i}">
+      <div class="num">Giocatore ${i + 1}</div>
+      <div class="g-testa">
+        <span class="tappo" style="background:${url ? `center/contain no-repeat url(${url})` : '#ddd'};border-radius:50%"></span>
+        <input data-k="nome" maxlength="16" aria-label="Nome giocatore ${i + 1}" placeholder="${esc(nomeEl || (r.tipo === 'umano' ? NOMI_DEFAULT[i] : 'Nome del bot'))}" value="${esc(r.nome)}">
+        <select data-k="tipo" aria-label="Chi gioca">${opt([{ id: 'umano', nome: 'Persona' }, ...LIVELLI.map((l) => ({ id: l.id, nome: `Bot liv. ${l.id}` }))], r.tipo)}</select>
+      </div>
+      <div class="g-campi">${campi}</div>
+    </div>`;
+  }).join('');
+  disegnaSfida();
+  $('piuGiocatore').disabled = righe.length >= 4;
+  $('menoGiocatore').disabled = righe.length <= 2;
+  try { localStorage.setItem(CHIAVE_MENU, JSON.stringify(righe)); } catch {}
+}
+$('giocatori').addEventListener('change', (e) => {
+  const k = e.target.dataset.k, i = +e.target.closest('.giocatore').dataset.i;
+  righe[i][k] = e.target.value;
+  if (k === 'set') righe[i].elemento = elementoLibero(righe[i].set, i);
+  disegnaMenu();
+});
+$('giocatori').addEventListener('input', (e) => {
+  if (e.target.dataset.k !== 'nome') return;
+  righe[+e.target.closest('.giocatore').dataset.i].nome = e.target.value;
+  try { localStorage.setItem(CHIAVE_MENU, JSON.stringify(righe)); } catch {}
+});
+if (LEGNI.length) {
+  $('campoLegno').hidden = false;
+  $('legno').innerHTML = [{ id: 'caso', nome: 'A caso a ogni partita' }, ...LEGNI].map((l) => `<option value="${esc(l.id)}"${l.id === sceltaLegno ? ' selected' : ''}>${esc(l.nome)}</option>`).join('');
+  $('legno').onchange = (e) => { sceltaLegno = e.target.value; try { localStorage.setItem(CHIAVE_LEGNO, sceltaLegno); } catch {} };
+  if (amb.arene?.length > 1) {
+    $('campoArena').hidden = false;
+    $('arena').innerHTML = [{ id: 'caso', nome: 'A caso a ogni partita' }, ...amb.arene].map((a) => `<option value="${esc(a.id)}"${a.id === sceltaArena ? ' selected' : ''}>${esc(a.nome)}</option>`).join('');
+    $('arena').onchange = (e) => {
+      sceltaArena = e.target.value; try { localStorage.setItem(CHIAVE_ARENA, sceltaArena); } catch {}
+      if (arenaValida(sceltaArena) && sceltaArena !== amb.arena) Promise.resolve(amb.impostaArena(sceltaArena)).catch(() => {}); // anteprima dietro al menu
+    };
+  }
+}
+$('piuGiocatore').onclick = () => {
+  righe.push({ nome: '', tipo: LIVELLO_STD, set: SET[0].id, elemento: null, variante: VARIANTI[0].id });
+  righe.at(-1).elemento = elementoLibero(SET[0].id, righe.length - 1);
+  disegnaMenu();
+};
+$('menoGiocatore').onclick = () => { righe.pop(); disegnaMenu(); };
+$('apriRegole').onclick = () => { $('regole').hidden = false; };
+$('apriClassifica').onclick = () => reg.mostra();
+document.querySelectorAll('[data-chiudi]').forEach((b) => { b.onclick = () => { b.closest('.strato').hidden = true; }; });
+disegnaMenu();
+
+// ---------------------------------------------------------------- partita
+// stato visibile in console per il debug
+const P = { giocatori: [], partecipanti: [], manche: 0, extra: false, corrente: null, fase: 'menu', tappi: [], attivo: null, tiro: null, id: null };
+globalThis.__tappi = P;
+
+function creaGiocatori(lista = righe) {
+  let bot = 0;
+  return lista.map((r, i) => {
+    const umano = r.tipo === 'umano';
+    if (r.tipo === 'remoto') {
+      const g = { id: `g${i + 1}`, indice: i, tipo: 'bot', remoto: true, livello: null, set: r.set, elemento: r.elemento, variante: r.variante,
+        durezza: DUREZZA_STD, punti: 0, distanze: [], ultima: null, usati: new Set(), bot: P.rete.partita.giocatoreRemoto() };
+      g.nomeElemento = elementoSet(r.set, r.elemento)?.nome ?? '';
+      g.nome = (r.nome || '').trim() || g.nomeElemento || 'Amico';
+      g.descrizione = 'online';
+      g.bandiera = bandieraURL(r.set, r.elemento);
+      return g;
+    }
+    const g = {
+      id: `g${i + 1}`, indice: i, tipo: umano ? 'umano' : 'bot', livello: umano ? null : r.tipo,
+      set: r.set, elemento: r.elemento, variante: r.variante, durezza: DUREZZA_STD,
+      punti: 0, distanze: [], ultima: null, usati: new Set(),
+    };
+    if (!umano) {
+      try { g.bot = B.creaBot(r.tipo, { nome: (r.nome || '').trim() || undefined, stato: r.elemento, ...(r.stile ? { stile: r.stile } : {}) }); }
+      catch (e) { console.error(e); g.bot = S.creaBot(r.tipo); }
+      if (!g.bot.scegliLancio) g.bot = S.creaBot(r.tipo);
+      bot++;
+    }
+    g.nomeElemento = elementoSet(r.set, r.elemento)?.nome ?? '';
+    // regola della persona: se il giocatore non scrive un nome, resta il nome della nazione
+    g.nome = (r.nome || '').trim() || g.nomeElemento || (umano ? NOMI_DEFAULT[i] : g.bot.nome || `Bot ${bot}`);
+    if (!umano) g.descrizione = [g.bot.nomeLivello, g.bot.nomeStile].filter(Boolean).join(', ');
+    g.bandiera = bandieraURL(r.set, r.elemento);
+    return g;
+  }).map((g, _, tutti) => {
+    // stessa nazione per due giocatori senza nome: si aggiunge un numero
+    const uguali = tutti.filter((x) => x.nome === g.nome);
+    if (uguali.length > 1) g.nome = `${g.nome} ${uguali.indexOf(g) + 1}`;
+    return g;
+  });
+}
+
+// ---------------------------------------------------------------- regole (scelte dalla persona)
+// Una partita è una "mano" da 5 tappi a testa (uno per elastico). I tappi restano in pista fino alla fine,
+// come a bocce, e lancia sempre chi è dietro (chi ha il miglior tappo più lontano dal muro).
+// A fine mano chi è "in punto" prende un punto per ogni suo tappo più vicino al muro del miglior tappo avversario.
+// Pari al millesimo, o tutti fuori: spareggio con un tappo a testa, finché qualcuno prende il punto.
+const TAPPI_MANO = LANCI;
+
+function iniziaPartita(lista) {
+  if (!Array.isArray(lista)) { P.torneo = null; P.rete = null; lista = righe; }
+  P.giocatori = creaGiocatori(lista);
+  preparaTavola();
+  regia.svuota();
+  P.fase = 'inizio'; ultimoTiro = null; P.manche = 0; P.extra = false; P.corrente = null; P.esito = null;
+  for (const g of P.giocatori) g.puntiMano = 0;
+  P.primo = P.giocatori[0];
+  P.id = reg.inizia(P.giocatori) ?? `p${Date.now()}`;
+  for (const s of ['menu', 'finePartita', 'fineManche']) $(s).hidden = true;
+  $('hud').hidden = false;
+  nuovaMano(P.giocatori, TAPPI_MANO);
+}
+
+function pulisciPista() {
+  for (const t of P.tappi) { t.mesh.removeFromParent(); try { t.ombra?.rimuovi?.(); t.obj.dispose?.(); } catch {} }
+  P.tappi = []; P.attivo = null; fis.svuota();
+  amb.pulisciSegni?.();
+  try { amb.premiazione?.togli?.(); } catch {}
+  if (!$("cerimonia").hidden) $("cerimonia").hidden = true;
+  document.querySelectorAll('.etichetta').forEach((e) => e.remove());
+}
+
+function nuovaMano(partecipanti, tappiAtesta) {
+  pulisciPista();
+  P.manche++;
+  P.partecipanti = partecipanti;
+  for (const g of P.giocatori) { g.rimasti = partecipanti.includes(g) ? tappiAtesta : 0; g.ultimoTiro = 0; }
+  P.tiriFatti = 0; P.tiriTotali = partecipanti.length * tappiAtesta;
+  P.corrente = null;
+  aggiornaHud();
+  avviso(P.manche === 1 ? `Si gioca a ${OBIETTIVO} punti. ${tappiAtesta} tappi a testa, lancia chi è dietro` : `Mano ${P.manche}`, 2000);
+  if (P.manche === 1) parla({ tipo: 'inizio', sottotitolo: partecipanti.map((g) => g.nome).join(' contro '), punti: OBIETTIVO });
+  else parla({ tipo: 'mano', punti: P.manche });
+  P.ultimoDiTurno = null;
+  setTimeout(prossimoTurno, 1100);
+}
+
+function creaTappoPer(g) {
+  const opz = { variante: g.variante, set: g.set, elemento: g.elemento, ...(g.set === 'stati' ? { bandiera: g.elemento } : {}), nome: g.nome };
+  let o;
+  try { o = T.creaTappo(opz); } catch (e) { console.error(e); o = S.creaTappo(opz); }
+  return o;
+}
+
+const inGioco = (t) => t.lanciato && !t.fuori;
+function miglioreDi(g) {
+  let m = Infinity;
+  for (const t of P.tappi) if (t.g === g && inGioco(t)) { const d = distanzaDi(t); if (d != null && d < m) m = d; }
+  return m;
+}
+
+// Punteggio (regola della persona): fasce disegnate sulla tavola. Ogni tappo vale per la fascia
+// in cui si ferma: entro 5 cm dal muro 3 punti, entro 20 cm 2, entro 50 cm 1, oltre 0.
+// Si giocano più mani: vince chi arriva per primo a 11 punti (a pari punti oltre 11 si gioca un'altra mano).
+const FASCE = [{ entro: 0.05, punti: 3 }, { entro: 0.20, punti: 2 }, { entro: 0.50, punti: 1 }];
+const OBIETTIVO = 11;
+const puntiTappo = (d) => (d == null ? 0 : FASCE.find((f) => d < f.entro)?.punti ?? 0);
+function calcolaPunti() {
+  const cl = (P.partecipanti || []).map((g) => ({ g, d: miglioreDi(g) })).sort((a, b) => a.d - b.d);
+  const valori = new Map(), per = Object.fromEntries((P.partecipanti || []).map((g) => [g.id, 0]));
+  for (const t of P.tappi) {
+    if (!inGioco(t)) continue;
+    const v = puntiTappo(distanzaDi(t));
+    if (v) { valori.set(t, v); per[t.g.id] += v; }
+  }
+  const pari = cl.length > 1 && cl[0].d !== Infinity && cl[1].d === cl[0].d;
+  const vincitore = cl.length && cl[0].d !== Infinity && !pari ? cl[0].g : null; // chi è in punto (più vicino)
+  return { vincitore, punti: vincitore ? per[vincitore.id] : 0, per, valori, pari, cl };
+}
+
+// Lancia chi è dietro: fra chi ha ancora tappi, quello col miglior tappo più lontano dal muro.
+function chiTira() {
+  const possono = P.partecipanti.filter((g) => g.rimasti > 0);
+  if (!possono.length) return null;
+  if (P.tiriFatti === 0) return possono.includes(P.primo) ? P.primo : possono[0];
+  return possono.slice().sort((a, b) => {
+    const da = miglioreDi(a), db = miglioreDi(b);
+    if (da !== db) return da > db ? -1 : 1;
+    return a.ultimoTiro - b.ultimoTiro; // a parità tira chi ha tirato meno di recente
+  })[0];
+}
+
+function prossimoTurno() {
+  if (P.fase === 'menu' || P.fase === 'fine') return;
+  const g = chiTira();
+  if (!g) { fineMano(); return; }
+  P.corrente = g;
+  // "TOCCA A" sul tabellone quando cambia chi tira
+  if (P.ultimoDiTurno !== g) { P.ultimoDiTurno = g; regia.accoda([{ tipo: 'turno', titolo: 'TOCCA A', sottotitolo: g.nome, giocatore: { id: g.id, nome: g.nome, stato: g.elemento, set: g.set }, intensita: 0.4, durata: 1400 }]); }
+  g.durezza = durezzaLibera(g, g.durezza);
+  const obj = creaTappoPer(g);
+  const id = `m${P.manche}-${g.id}-${g.rimasti}`;
+  const t = { id, g, obj, mesh: obj.mesh, raggio: obj.raggio, lanciato: false, fuori: false };
+  scene.add(t.mesh);
+  try { t.ombra = amb.ombraSotto?.(t.mesh, { raggio: t.raggio }); } catch (e) { console.error(e); }
+  fis.aggiungi(id, { raggio: obj.raggio, altezza: obj.altezza, massa: obj.massa, attrito: obj.attrito, restituzione: obj.restituzione, giocatore: g.id, x: 0, z: -1 });
+  fis.impostaElastico?.(id, g.durezza);
+  P.tappi.push(t); P.attivo = t;
+  P.tiro = { tensione: 0, angolo: 0, durezza: g.durezza };
+  posizionaInMira();
+  suoni.posa();
+  P.fase = 'mira';
+  vista('lancio');
+  aggiornaHud();
+  if (g.tipo === 'bot') turnoBot(g, t);
+}
+
+// Regola: ogni tiro con un elastico diverso, in tutta la partita (dopo averli usati tutti e 5 si ricomincia).
+function vietati(g) {
+  if (g.usati.size >= DUREZZE.length) g.usati.clear();
+  return g.usati;
+}
+function durezzaLibera(g, voluta) {
+  const no = vietati(g);
+  if (!no.has(voluta)) return voluta;
+  return DUREZZE.map((d) => d.id).filter((id) => !no.has(id)).sort((a, b) => Math.abs(a - voluta) - Math.abs(b - voluta))[0] ?? voluta;
+}
+
+function puntiAttuali() {
+  const r = calcolaPunti();
+  return Object.fromEntries(P.giocatori.map((x) => [x.id, x.punti + (r.per[x.id] ?? 0)]));
+}
+
+function situazione(g) {
+  const altri = P.partecipanti.filter((x) => x !== g).reduce((s, x) => s + x.rimasti, 0);
+  return {
+    zMuro, larghezza, manche: P.tiriFatti + 1, totaleManche: P.tiriTotali, extra: P.extra,
+    regole: { tappiInPista: true, lanciaChiEDietro: true, tappiAtesta: TAPPI_MANO, punteggio: { fasce: FASCE, obiettivo: OBIETTIVO }, mano: P.manche },
+    tappi: P.tappi.filter((t) => t !== P.attivo && inGioco(t)).map((t) => { const s = fis.stato(t.id); return { id: t.id, giocatore: t.g.id, x: s.x, z: s.z, raggio: t.raggio, massa: t.obj.massa, attrito: t.obj.attrito, mio: t.g === g, fuori: s.fuori }; }),
+    punteggi: puntiAttuali(),
+    tiriRimasti: Object.fromEntries(P.partecipanti.map((x) => [x.id, x.rimasti])), mieiRimasti: g.rimasti, rimastiDopo: altri,
+    inPunto: calcolaPunti().vincitore?.id ?? null,
+    mioTappo: { raggio: P.attivo.raggio, massa: P.attivo.obj.massa, attrito: P.attivo.obj.attrito },
+    durezze: DUREZZE, elastici: DUREZZE, durezza: g.durezza, elastico: g.durezza, io: g.id,
+    elasticiVietati: [...vietati(g)], legno: tavola.legno, nodi: tavola.nodi, tavola: tavola.oggetto,
+  };
+}
+
+async function turnoBot(g, t) {
+  const pausa = g.bot.tempoDiPensiero?.() ?? 1000;
+  let tiro;
+  try { tiro = await g.bot.scegliLancio(situazione(g)); } catch (e) {
+    console.error(e);
+    if (g.remoto) { avviso("Collegamento con l'amico perso", 3000); return; }
+    tiro = S.creaBot(g.livello).scegliLancio(situazione(g));
+  }
+  if (P.attivo !== t || P.fase !== 'mira') return;
+  tiro = { tensione: limita(tiro.tensione ?? tiro.forza ?? 0.8, 0, 1), angolo: limita(tiro.angolo ?? tiro.direzione ?? 0, -ANGOLO_MAX, ANGOLO_MAX), durezza: tiro.elastico ?? tiro.durezza ?? g.durezza, x: tiro.x ?? tiro.x0 };
+  tiro.durezza = durezzaLibera(g, tiro.durezza);
+  if (tiro.durezza !== g.durezza) { g.durezza = tiro.durezza; fis.impostaElastico?.(t.id, g.durezza); aggiornaHud(); }
+  // animazione: il bot tende l'elastico piano piano
+  const passi = 24, inizio = performance.now(), durata = Math.max(800, pausa);
+  for (let i = 1; i <= passi; i++) {
+    if (P.attivo !== t || P.fase !== 'mira') return;
+    const k = i / passi;
+    P.tiro = { ...tiro, tensione: tiro.tensione * (1 - (1 - k) ** 2), angolo: tiro.angolo * k };
+    posizionaInMira();
+    await attendi(Math.max(0, inizio + durata * k - performance.now()));
+  }
+  P.tiro = tiro;
+  lancia();
+}
+
+function posizionaInMira() {
+  const t = P.attivo, tiro = P.tiro;
+  let p;
+  try { p = fis.elastico?.(t.id, tiro)?.tappo; } catch {}
+  if (!p) { const d = 0.02 + tiro.tensione * 0.25; p = { x: (tiro.x ?? 0) - Math.sin(tiro.angolo) * d, z: -Math.cos(tiro.angolo) * d }; }
+  t.mesh.position.set(p.x, 0, p.z);
+  amb.elastico?.tendi?.({ x: p.x, z: p.z - t.raggio });
+  const pos = mira.geometry.attributes.position;
+  const lung = 0.6 + tiro.tensione * 2.6;
+  pos.setXYZ(0, p.x, 0.002, p.z);
+  pos.setXYZ(1, p.x + Math.sin(tiro.angolo) * lung, 0.002, p.z + Math.cos(tiro.angolo) * lung);
+  pos.needsUpdate = true; mira.computeLineDistances();
+  mira.visible = tiro.tensione > 0.02;
+  $('potenza').firstElementChild.style.width = `${Math.round(tiro.tensione * 100)}%`;
+}
+
+function lancia() {
+  const t = P.attivo, g = t.g;
+  mira.visible = false;
+  amb.elastico?.rilascia?.();
+  if (P.rete && !g.remoto) { try { P.rete.partita.inviaTiro({ tensione: P.tiro.tensione, angolo: P.tiro.angolo, durezza: g.durezza, x: P.tiro.x }); } catch (e) { console.error(e); } }
+  const r = fis.lancia(t.id, { tensione: P.tiro.tensione, angolo: P.tiro.angolo, durezza: g.durezza, x: P.tiro.x });
+  suoni.schiocco(r?.intensita ?? P.tiro.tensione);
+  t.tiro = { ...P.tiro, durezza: g.durezza };
+  t.lanciato = true;
+  g.usati.add(g.durezza);
+  g.rimasti--; P.tiriFatti++; g.ultimoTiro = P.tiriFatti;
+  P.cronaca = { prima: fotografia(), puntoPrima: calcolaPunti().vincitore?.id ?? null, urti: [], muro: false, sponde: 0 };
+  P.fase = 'volo'; P.fermoDa = 0;
+  segui(t.mesh);
+  aggiornaHud();
+}
+
+// posizione di ogni tappo in pista: distanza e punti della fascia (per riconoscere bocciate e simili)
+function fotografia() {
+  const m = new Map();
+  for (const x of P.tappi) if (inGioco(x) && x !== P.attivo) { const d = distanzaDi(x); m.set(x.id, { g: x.g.id, d, punti: puntiTappo(d) }); }
+  return m;
+}
+
+function distanzaDi(t) {
+  if (t.fuori) return null;
+  const s = fis.stato(t.id);
+  if (!s || s.fuori) return null;
+  if (s.z < 0) return null;
+  return millesimi(s.distanza != null ? s.distanza : zMuro - (s.z + t.raggio));
+}
+
+function fineLancio() {
+  if (!P.rete) { fineLancioDopo(); return; }
+  // in rete: confronto le posizioni con l'altro telefono; vale quella di chi ha tirato (al massimo 5 s di attesa)
+  P.fase = 'sincro';
+  const tappi = P.tappi.filter((x) => x.lanciato).map((x) => { const s = fis.stato(x.id); return { id: x.id, x: s?.x ?? 0, z: s?.z ?? 0, fuori: !!(x.fuori || !s || s.fuori) }; });
+  let p;
+  try { p = P.rete.partita.fineTiro(tappi); } catch (e) { console.error(e); }
+  Promise.race([Promise.resolve(p), attendi(5000).then(() => null)])
+    .then((giuste) => { if (giuste) correggiPosizioni(giuste); })
+    .catch((e) => console.error(e))
+    .finally(() => { if (P.fase === 'sincro') fineLancioDopo(); });
+}
+function correggiPosizioni(lista) {
+  for (const q of lista || []) {
+    const t = P.tappi.find((x) => x.id === q.id); if (!t) continue;
+    try { fis.rimuovi(t.id); } catch {}
+    if (q.fuori) { t.fuori = true; t.mesh.visible = false; try { t.ombra?.rimuovi?.(); } catch {} continue; }
+    t.fuori = false; t.mesh.visible = true;
+    try { fis.posa(t.id, { raggio: t.raggio, altezza: t.obj.altezza, massa: t.obj.massa, attrito: t.obj.attrito, restituzione: t.obj.restituzione, giocatore: t.g.id, x: q.x, z: q.z }); } catch (e) { console.error(e); }
+    t.mesh.position.set(q.x, 0, q.z);
+  }
+}
+
+function fineLancioDopo() {
+  const t = P.attivo, d = distanzaDi(t);
+  t.g.bot?.osserva?.({ distanza: d, fuori: d == null });
+  // i tappi finiti fuori (anche quelli colpiti da altri) escono dal gioco
+  for (const x of P.tappi) {
+    if (!x.lanciato || x.fuori || distanzaDi(x) != null) continue;
+    x.fuori = true; x.mesh.visible = false;
+    try { x.ombra?.rimuovi?.(); } catch {}
+    try { fis.rimuovi(x.id); } catch {}
+  }
+  const r = calcolaPunti();
+  let eventiTiro = [];
+  if (P.cronaca) {
+    const dopo = fotografia(); dopo.set(t.id, { g: t.g.id, d, punti: puntiTappo(d) });
+    const s = fis.stato(t.id);
+    const g = t.g;
+    try {
+      eventiTiro = (spett.analizzaTiro({ ...P.cronaca, dopo, attivo: t.id, zMuro, puntoDopo: r.vincitore?.id ?? null,
+        giocatore: { id: g.id, nome: g.nome, stato: g.elemento, set: g.set }, posizione: s ? { x: s.x, z: s.z } : null }));
+    } catch (e) { console.error(e); }
+    P.cronaca = null;
+  }
+  const punto = r.vincitore ? `In punto: ${r.vincitore.nome}` : r.pari ? 'Pari al millesimo' : '';
+  // con un evento grande parla il tabellone: niente riquadro in mezzo allo schermo
+  if (!(amb.tabellone?.evento && eventiTiro.some((e) => e.grande))) avviso(`${t.g.nome}: ${d == null ? 'fuori!' : fmt(d)}${punto ? `\n${punto}` : ''}`, 1700);
+  ultimoTiro = { nome: t.g.nome, stato: t.g.elemento, distanza: d, testo: fmt(d) };
+  P.fase = 'attesa';
+  vista('alto');
+  regia.accoda(eventiTiro); // gli eventi grandi portano la camera sul tabellone
+  aggiornaHud();
+  setTimeout(() => regia.dopoGrandi(prossimoTurno), 2000);
+}
+
+function fineMano() {
+  P.fase = 'fineManche'; P.corrente = null;
+  const r = calcolaPunti();
+  for (const g of P.partecipanti) { g.puntiMano = r.per[g.id] ?? 0; g.punti += g.puntiMano; }
+  const max = Math.max(...P.giocatori.map((g) => g.punti));
+  const primi = P.giocatori.filter((g) => g.punti === max);
+  P.esito = { vincitore: max >= OBIETTIVO && primi.length === 1 ? primi[0] : null };
+  try {
+    const tappiInFascia = {};
+    // JACKPOT (regola della persona): solo se tutti i tappi del giocatore sono nella fascia da 3
+    for (const [v, pt] of r.valori) if (pt === 3) tappiInFascia[v.g.id] = (tappiInFascia[v.g.id] ?? 0) + 1;
+    regia.accoda([{ tipo: 'fineMano', titolo: `MANO ${P.manche}`, sottotitolo: P.partecipanti.map((g) => `${g.nome} +${g.puntiMano}`).join(' · '),
+      punti: Math.max(...P.partecipanti.map((g) => g.puntiMano)), intensita: 0.6, durata: 2200,
+      giocatori: P.partecipanti.map((g) => ({ id: g.id, nome: g.nome, stato: g.elemento, set: g.set, punti: g.punti, puntiMano: g.puntiMano })) }]);
+    regia.accoda(spett.analizzaMano({ per: r.per, tappiInFascia, tappiAtesta: TAPPI_MANO, obiettivo: OBIETTIVO, vincitore: P.esito.vincitore,
+      giocatori: P.partecipanti.map((g) => ({ id: g.id, nome: g.nome, stato: g.elemento, set: g.set, punti: g.punti })) }));
+  } catch (e) { console.error(e); }
+  const segnano = new Set(r.valori.keys());
+  let n = 0;
+  for (const t of P.tappi) {
+    if (!t.lanciato) continue;
+    const d = distanzaDi(t);
+    if (d != null) t.g.distanze.push(d);
+    n++;
+    reg.lancio({ partitaId: P.id, idGiocatore: t.g.id, giocatore: t.g.nome, nome: t.g.nome, tipo: t.g.remoto ? 'online' : t.g.tipo, livello: t.g.livello,
+      manche: P.manche, extra: P.extra, stato: t.g.elemento, tappo: t.g.variante, durezza: t.tiro?.durezza, elastico: t.tiro?.durezza,
+      tensione: t.tiro?.tensione, angolo: t.tiro?.angolo, distanza: d, fuori: d == null, toccatoMuro: d === 0 });
+    if (d != null) {
+      try { amb.mostraMisura?.(t.mesh.position, { raggio: t.raggio, colore: segnano.has(t) ? '#ffd84a' : '#ffffff' }); } catch {}
+      if (amb.mostraMisura) continue; // il tappo porta già la bandiera, la misura la scrive l'ambiente
+      const e = document.createElement('div');
+      e.className = 'etichetta' + (segnano.has(t) ? ' primo' : '');
+      e.textContent = amb.mostraMisura ? t.g.nome : `${t.g.nome} ${fmt(d)}`;
+      e._mesh = t.mesh; document.body.append(e);
+    }
+  }
+  vista('alto');
+  if (regia.grande && amb.tabellone?.evento) vistaTabellone();
+  const mano = P.partecipanti.map((g) => `${g.nome} ${r.per[g.id] ?? 0}`).join(', ');
+  $('fmTitolo').textContent = `Mano ${P.manche}: ${mano}`;
+  $('fmCorpo').innerHTML = [...P.giocatori].sort((a, b) => b.punti - a.punti).map((g) => `<tr><td>${riga(g)}</td><td class="n">+${g.puntiMano}</td><td class="n">${g.punti} / ${OBIETTIVO}</td></tr>`).join('');
+  $('continua').textContent = P.esito.vincitore ? 'Vedi il risultato' : 'Prossima mano';
+  aggiornaHud();
+  // la tabella della mano arriva dopo le animazioni grandi del tabellone (vittoria, jackpot, cappotto)
+  setTimeout(() => regia.dopoGrandi(() => { if (P.fase === 'fineManche') $('fineManche').hidden = false; }), 1200);
+}
+
+function riga(g) {
+  return `${g.bandiera ? `<img src="${g.bandiera}" alt="" style="width:22px;height:22px;vertical-align:-5px;margin-right:6px">` : ''}${esc(g.nome)}`;
+}
+
+$('continua').onclick = () => {
+  $('fineManche').hidden = true;
+  if (P.esito?.vincitore) { finePartita(P.esito.vincitore); return; }
+  // la mano dopo la comincia chi ha fatto meno punti in questa
+  P.primo = [...P.giocatori].sort((a, b) => a.puntiMano - b.puntiMano || a.punti - b.punti)[0];
+  nuovaMano(P.giocatori, TAPPI_MANO);
+};
+
+function finePartita(v) {
+  P.fase = 'fine';
+  aggiornaTabellone();
+  $('hud').hidden = true; $('potenza').hidden = $('aiuto').hidden = $('elastici').hidden = true;
+  reg.fine(v, P.giocatori);
+  // nei tornei la premiazione si fa solo alla fine del torneo (la chiama campionati-ui.js con premiazione())
+  if (P.torneo) { mostraFinePartita(v); return; }
+  cerimonia(v).then(() => { if (P.fase === 'fine') mostraFinePartita(v); });
+}
+
+// Premiazione: podio 3D dell'ambiente + inno nazionale del vincitore. Un tocco la salta.
+function cerimonia() {
+  const ord = [...P.giocatori].sort((a, b) => b.punti - a.punti || migliore(a) - migliore(b));
+  return cerimoniaPodio(ord.slice(0, 3).map((g, i) => ({ posto: i + 1, nome: g.nome, stato: g.elemento, set: g.set, punti: g.punti })));
+}
+// podio: [{ posto, nome, stato, set, punti? }], il primo è il campione. Risolve a cerimonia finita o saltata.
+async function cerimoniaPodio(podio) {
+  if (!amb?.premiazione || !podio?.length) return;
+  const v = podio.find((x) => x.posto === 1) || podio[0];
+  const codice = (v.set || 'stati') === 'stati' ? v.stato : null;
+  let info = { titolo: '', durata: 12 };
+  try { info = await inni.prepara(codice); } catch {}
+  // l'inno parte con la cerimonia (rullo di timpani mentre i tappi salgono sul podio) e finisce poco prima di lei
+  const durata = Math.round(Math.min(30, Math.max(14, info.durata + 3)) * 1000);
+  const strato = $('cerimonia');
+  $('cCampione').textContent = `🏆 ${v.nome || elementoSet(v.set || 'stati', v.stato)?.nome || ''}`;
+  $('cInno').textContent = info.titolo ? `🎺 ${info.titolo}` : '';
+  strato.hidden = false;
+  let inno = null, chiusa = false;
+  const p = amb.premiazione({
+    podio, durata,
+    cue: (nome) => {
+      if (chiusa) return;
+      if (nome === 'podio') suoni.cue?.('folla', { forza: 1 });
+    },
+  });
+  if (suoni.suonoAttivo()) inni.suona(codice).then((h) => { if (chiusa) h.ferma(0.2); else inno = h; });
+  const salta = () => { amb.premiazione.salta?.(); };
+  strato.addEventListener('pointerdown', salta);
+  try { await p; } finally {
+    chiusa = true;
+    strato.removeEventListener('pointerdown', salta);
+    strato.hidden = true;
+    inno?.ferma(0.8);
+  }
+}
+
+function mostraFinePartita(v) {
+  $('fpVincitore').innerHTML = `${riga(v)} vince!`;
+  const ord = [...P.giocatori].sort((a, b) => b.punti - a.punti || migliore(a) - migliore(b));
+  $('fpCorpo').innerHTML = ord.map((g) => `<tr><td>${riga(g)}</td><td class="n">${g.punti}</td><td class="n">${esc(fmt(g.distanze.length ? migliore(g) : null))}</td></tr>`).join('');
+  const torneo = !!P.torneo;
+  $('rivincita').hidden = $('tornaMenu').hidden = torneo;
+  if (P.rete) $('rivincita').textContent = P.rete.azioni?.rivincita ? 'Rivincita' : 'Chiedi la rivincita';
+  else $('rivincita').textContent = 'Rivincita';
+  $('tornaTorneo').hidden = !torneo;
+  $('finePartita').hidden = false;
+}
+const migliore = (g) => (g.distanze.length ? Math.min(...g.distanze) : Infinity);
+
+// ---------------------------------------------------------------- campionati (campionati-ui.js)
+// giocaPartita(config): partita da 2 per un torneo; risolve con il risultato, o null se la persona esce.
+function giocaPartita(config) {
+  P.torneo?.risolvi(null);
+  P.rete = null;
+  return new Promise((risolvi) => {
+    P.torneo = { config, risolvi };
+    $('menu').hidden = true;
+    iniziaPartita(config.giocatori.map((g) => ({
+      nome: g.nome || g.nomeStato || '', tipo: g.tipo === 'umano' ? 'umano' : String(g.livelloBot ?? g.livello ?? LIVELLO_STD),
+      set: g.set || 'stati', elemento: g.stato, variante: VARIANTI[0].id,
+    })));
+    if (config.titolo) avviso(config.titolo, 2200);
+  });
+}
+function risultatoTorneo() {
+  const v = P.giocatori.reduce((a, b) => (b.punti > a.punti ? b : a));
+  return {
+    vincitore: v.elemento, extra: P.extra,
+    punti: Object.fromEntries(P.giocatori.map((g) => [g.elemento, g.punti])),
+    migliori: Object.fromEntries(P.giocatori.map((g) => [g.elemento, g.distanze.length ? Math.min(...g.distanze) : null])),
+  };
+}
+function chiudiTorneo(risultato) {
+  const t = P.torneo; P.torneo = null;
+  tornaAlMenu();
+  t?.risolvi(risultato);
+}
+$('tornaTorneo').onclick = () => chiudiTorneo(risultatoTorneo());
+const modCampionati = import('./campionati-ui.js').catch((e) => { console.warn('campionati-ui.js non caricato', e); return null; });
+modCampionati.then((m) => { if (m?.mostraCampionati) $('apriCampionati').hidden = false; });
+$('apriCampionati').onclick = async () => {
+  const m = await modCampionati;
+  // il torneo parte dal set scelto nel menu dalla prima persona (se è un set di squadre)
+  const umani = righe.filter((r) => r.tipo === 'umano' && r.set !== 'grafiche');
+  const set = umani[0]?.set || 'stati';
+  m?.mostraCampionati({
+    set,
+    persone: umani.filter((r) => r.set === set).map((r, i) => ({ nome: r.nome.trim() || elementoSet(r.set, r.elemento)?.nome || NOMI_DEFAULT[i], stato: r.elemento })),
+    giocaPartita,
+    // cerimonia sul podio con l'inno del campione, da chiamare solo a fine torneo
+    premiazione: async (podio) => {
+      const menu = !$('menu').hidden;
+      $('menu').hidden = true;
+      try { await cerimoniaPodio(podio); } finally {
+        try { amb.premiazione?.togli?.(); } catch {}
+        vista('lancio');
+        if (menu && P.fase === 'menu') $('menu').hidden = false;
+      }
+    },
+  });
+};
+
+function tornaAlMenu() {
+  P.fase = 'menu';
+  regia.svuota();
+  tele.zitto();
+  suoni.silenzio();
+  try { cl?.partitaInCorso && cl.annullaPartita?.(); } catch {}
+  pulisciPista();
+  for (const s of ['hud', 'potenza', 'aiuto', 'fineManche', 'finePartita', 'avviso']) $(s).hidden = true;
+  $('menu').hidden = false; mostraSetup(false); etichetteMenu();
+  vista('lancio');
+}
+$('gioca').onclick = () => iniziaPartita();
+$('rivincita').onclick = () => {
+  if (!P.rete) { iniziaPartita(); return; }
+  if (P.rete.azioni?.rivincita) P.rete.azioni.rivincita();
+  else { try { P.rete.partita.chiediRivincita(); } catch (e) { console.error(e); } $('rivincita').textContent = 'Rivincita chiesta…'; }
+};
+$('tornaMenu').onclick = () => { if (P.rete) { const a = P.rete.azioni; fermaPartitaRete(); a?.menu?.(); } else tornaAlMenu(); };
+$('esci').onclick = () => { if (P.fase === 'fine') tornaAlMenu(); else $('confermaEsci').hidden = false; };
+$('esciSi').onclick = () => {
+  $('confermaEsci').hidden = true; try { cl?.annullaPartita?.(); } catch {}
+  if (P.torneo) chiudiTorneo(null);
+  else if (P.rete) { const r = P.rete; fermaPartitaRete(); try { r.partita.esci(); } catch {} r.ui?.chiudi?.(true); tornaAlMenu(); }
+  else tornaAlMenu();
+};
+
+// ---------------------------------------------------------------- partita in due (rete.js + rete-ui.js, docs/rete.md)
+// Online con codice stanza o "vicini" con QR. Il giocatore dell'altro telefono è un bot remoto che aspetta i suoi tiri.
+let reteUI = null;
+const modRete = import('./rete-ui.js').catch((e) => { console.warn('rete-ui.js non caricato', e); return null; });
+function fermaPartitaRete() {
+  P.rete = null;
+  P.fase = 'menu';
+  regia.svuota(); tele.zitto(); suoni.silenzio();
+  pulisciPista();
+  for (const s of ['hud', 'potenza', 'aiuto', 'fineManche', 'finePartita', 'avviso', 'confermaEsci']) $(s).hidden = true;
+  vista('lancio');
+}
+async function apriInDue(extra = {}) {
+  const m = await modRete; if (!m?.apriGiocaInDue) return;
+  $('menu').hidden = true;
+  reteUI = m.apriGiocaInDue({
+    set: SET, bandieraURL, ...extra,
+    sceltaTavola: () => ({ legno: LEGNI.some((l) => l.id === sceltaLegno) ? sceltaLegno : LEGNI[Math.floor(Math.random() * LEGNI.length)]?.id, arena: arenaValida(sceltaArena) ? sceltaArena : arenaACaso() }),
+    avvia(config, partita, azioni) {
+      if (P.fase !== 'menu') fermaPartitaRete();
+      P.torneo?.risolvi(null); P.torneo = null;
+      P.rete = { config, partita, azioni, ui: reteUI };
+      if (!partita._agganciata) {
+        partita._agganciata = true;
+        partita.on?.('perso', () => avviso("Aspetto l'amico…", 4000));
+        partita.on?.('ritrovato', () => avviso("L'amico è di nuovo collegato", 1800));
+        partita.on?.('uscito', () => { if (P.rete?.partita === partita) fermaPartitaRete(); });
+        partita.on?.('reazione', (r) => avviso(r?.emoji || '👏', 1500));
+        partita.on?.('rivincitaChiesta', () => { avviso("L'amico vuole la rivincita!", 2500); if (P.fase === 'fine') $('rivincita').textContent = 'Rivincita (te la chiede)'; });
+        partita.on?.('correzione', (c) => { if (P.rete?.partita === partita && P.fase !== 'volo' && P.fase !== 'mira') correggiPosizioni(c?.tappi); });
+      }
+      $('menu').hidden = true; $('finePartita').hidden = true; $('fineManche').hidden = true;
+      iniziaPartita(config.giocatori.map((g) => ({ nome: g.nome || '', tipo: g.tipo === 'remoto' ? 'remoto' : 'umano', set: g.set, elemento: g.elemento, variante: g.variante || VARIANTI[0].id })));
+    },
+    chiudi() { reteUI = null; if (P.rete) fermaPartitaRete(); tornaAlMenu(); },
+  });
+}
+modRete.then((m) => {
+  if (!m?.apriGiocaInDue) return;
+  $('inDue').hidden = false;
+  try { const codice = m.codiceDalLink?.(); if (codice) apriInDue({ codice }); } catch (e) { console.error(e); }
+});
+$('inDue').onclick = () => apriInDue();
+$('classificaFine').onclick = () => reg.mostra();
+
+// ---------------------------------------------------------------- HUD
+// Tabellone luminoso in fondo (ambiente.js): amb.tabellone.aggiorna(dati), vedi docs/gioco.md.
+let ultimoTiro = null;
+function aggiornaTabellone() {
+  const tb = amb.tabellone;
+  if (!tb?.aggiorna || P.fase === 'menu') return;
+  const g = P.corrente;
+  const punti = P.fase === 'fine' || P.fase === 'fineManche' ? Object.fromEntries(P.giocatori.map((x) => [x.id, x.punti])) : puntiAttuali();
+  try {
+    tb.aggiorna({
+      titolo: P.torneo?.config?.titolo ?? null,
+      manche: Math.min(P.tiriFatti + 1, P.tiriTotali), totaleManche: P.tiriTotali, extra: P.extra, mano: P.manche, obiettivo: OBIETTIVO,
+      giocatori: P.giocatori.map((x) => ({ nome: x.nome, stato: x.elemento, set: x.set, punti: punti[x.id], rimasti: x.rimasti, totale: TAPPI_MANO, attivo: x === g && P.fase !== 'fineManche' })),
+      turno: g && P.fase !== 'fineManche' && P.fase !== 'fine' ? g.nome : null,
+      ultimo: ultimoTiro,
+      vincitore: P.fase === 'fine' ? P.giocatori.reduce((a, b) => (b.punti > a.punti ? b : a)).nome : null,
+    });
+  } catch (e) { console.error(e); }
+}
+function aggiornaHud() {
+  aggiornaTabellone();
+  const g = P.corrente;
+  const r = calcolaPunti();
+  $('mancheInfo').textContent = `Mano ${Math.max(1, P.manche)} · a ${OBIETTIVO} · ` + (r.vincitore ? `In punto: ${r.vincitore.nome}` : r.pari ? 'Pari al millesimo' : `Tiro ${Math.min(P.tiriFatti + 1, P.tiriTotali)} di ${P.tiriTotali}`);
+  $('punteggi').hidden = !!amb.tabellone?.aggiorna; // il tabellone in fondo mostra già punti e tappi
+  $('punteggi').innerHTML = P.giocatori.map((x) => `<span class="pillola${x === g && P.fase !== 'fineManche' ? ' attivo' : ''}">${x.bandiera ? `<img src="${x.bandiera}" alt="">` : ''}${esc(x.nome)} <b>${x.punti}</b> <small>${x.rimasti ?? 0} ${x.rimasti === 1 ? 'tappo' : 'tappi'}</small></span>`).join('');
+  const mio = g && g.tipo === 'umano' && P.fase === 'mira';
+  $('turno').innerHTML = g && P.fase !== 'fineManche' ? `Tocca a ${esc(g.nome)}${g.tipo === 'bot' ? `<small>${esc(g.descrizione || 'bot')}</small>` : ''}` : '';
+  $('aiuto').hidden = !mio;
+  $('aiuto').textContent = 'Trascina verso il basso per tendere, di lato per mirare, poi lascia';
+  $('potenza').hidden = !(g && P.fase === 'mira');
+  $('elastici').hidden = !(g && P.fase === 'mira');
+  $('elastici').innerHTML = DUREZZE.map((d) => `<button class="${g && d.id === g.durezza ? '' : 'sec'}" data-d="${d.id}" ${mio && !vietati(g).has(d.id) ? '' : 'disabled'} aria-label="Elastico ${esc(d.nome)}">${d.id}<small>${esc(d.nome)}</small></button>`).join('');
+}
+$('elastici').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-d]'); const g = P.corrente;
+  if (!b || b.disabled || !g || g.tipo !== 'umano' || P.fase !== 'mira') return;
+  g.durezza = +b.dataset.d; P.tiro.durezza = g.durezza;
+  fis.impostaElastico?.(P.attivo.id, g.durezza);
+  aggiornaHud();
+});
+
+let timerAvviso;
+function avviso(testo, ms = 1500) {
+  const a = $('avviso'); a.textContent = testo; a.hidden = false;
+  clearTimeout(timerAvviso); timerAvviso = setTimeout(() => { a.hidden = true; }, ms);
+}
+
+// ---------------------------------------------------------------- web app
+// Schermo intero (solo da un tocco) e service worker per l'uso senza rete quando il gioco è installato.
+$('schermoIntero').onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation?.lock?.('portrait').catch(() => {}); }
+  } catch { avviso('Lo schermo intero non è disponibile qui', 1800); }
+};
+document.addEventListener('fullscreenchange', () => { $('schermoIntero').setAttribute('aria-label', document.fullscreenElement ? 'Esci da schermo intero' : 'Schermo intero'); });
+if (!document.fullscreenEnabled || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) $('schermoIntero').hidden = true;
+try { navigator.serviceWorker?.register('./sw.js').catch(() => {}); } catch {}
+
+// ---------------------------------------------------------------- suono
+addEventListener('pointerdown', suoni.sblocca, true);
+addEventListener('keydown', suoni.sblocca, true);
+addEventListener('pointerdown', () => tele.sblocca(), { capture: true, once: true });
+const etichettaSuono = () => { $('suono').textContent = suoni.suonoAttivo() ? '🔊' : '🔇'; $('suono').setAttribute('aria-label', suoni.suonoAttivo() ? 'Suono acceso' : 'Suono spento'); $('suono').setAttribute('aria-pressed', suoni.suonoAttivo()); };
+$('suono').onclick = () => { suoni.sblocca(); suoni.attiva(!suoni.suonoAttivo()); etichettaSuono(); };
+const etichettaVoce = () => { $('voce').textContent = tele.telecronacaAttiva() ? '🎙️' : '🤐'; $('voce').setAttribute('aria-label', tele.telecronacaAttiva() ? 'Telecronaca accesa' : 'Telecronaca spenta'); $('voce').setAttribute('aria-pressed', tele.telecronacaAttiva()); };
+if (tele.disponibile()) { $('voce').hidden = false; etichettaVoce(); } else $('voce').hidden = true;
+$('voce').onclick = () => { tele.attivaTelecronaca(!tele.telecronacaAttiva()); tele.sblocca(); etichettaVoce(); };
+// gli stessi interruttori nella schermata principale
+const etichetteMenu = () => {
+  $('menuSuono').textContent = suoni.suonoAttivo() ? '🔊' : '🔇'; $('menuSuono').setAttribute('aria-pressed', suoni.suonoAttivo());
+  $('menuVoce').hidden = !tele.disponibile();
+  $('menuVoce').textContent = tele.telecronacaAttiva() ? '🎙️' : '🤐'; $('menuVoce').setAttribute('aria-pressed', tele.telecronacaAttiva());
+};
+$('menuSuono').onclick = () => { $('suono').click(); etichetteMenu(); };
+$('menuVoce').onclick = () => { $('voce').click(); etichetteMenu(); };
+etichetteMenu();
+$('logoTappo').src = 'logo-256.png';
+etichettaSuono();
+
+// ---------------------------------------------------------------- comandi (tocco e mouse)
+const tocco = { id: null, x0: 0, y0: 0 };
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  const g = P.corrente;
+  if (P.fase !== 'mira' || !g || g.tipo !== 'umano' || tocco.id !== null) return;
+  tocco.id = e.pointerId; tocco.x0 = e.clientX; tocco.y0 = e.clientY;
+  renderer.domElement.setPointerCapture(e.pointerId);
+});
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== tocco.id || P.fase !== 'mira') return;
+  const dy = e.clientY - tocco.y0, dx = e.clientX - tocco.x0;
+  P.tiro.tensione = limita(dy / (innerHeight * 0.4), 0, 1);
+  P.tiro.angolo = limita((dx / (innerWidth * 0.45)) * ANGOLO_MAX, -ANGOLO_MAX, ANGOLO_MAX);
+  posizionaInMira();
+});
+const fineTocco = (e) => {
+  if (e.pointerId !== tocco.id) return;
+  tocco.id = null;
+  if (P.fase !== 'mira') return;
+  if (e.type === 'pointerup' && P.tiro.tensione >= 0.04) lancia();
+  else { P.tiro.tensione = 0; P.tiro.angolo = 0; posizionaInMira(); amb.elastico?.rilascia?.(); }
+};
+renderer.domElement.addEventListener('pointerup', fineTocco);
+renderer.domElement.addEventListener('pointercancel', fineTocco);
+
+// ---------------------------------------------------------------- ciclo
+const orologio = new THREE.Clock();
+const v = new THREE.Vector3();
+function ciclo() {
+  const dt = Math.min(orologio.getDelta(), 0.1);
+  if (P.fase === 'volo' || P.fase === 'attesa' || P.fase === 'mira') {
+    let eventi;
+    try { eventi = fis.passo(dt); } catch (e) { console.error(e); }
+    suoni.eventi(eventi);
+    if (P.cronaca && Array.isArray(eventi)) {
+      const id = P.attivo?.id;
+      for (const x of eventi) {
+        if (x.tipo === 'urtoTappi') P.cronaca.urti.push({ a: x.a, b: x.b, intensita: x.intensita ?? 0.5 });
+        else if (x.tipo === 'urtoMuro' && x.id === id) P.cronaca.muro = true;
+        else if (x.tipo === 'urtoSponda' && x.id === id && x.lato !== 'fondo') P.cronaca.sponde++;
+      }
+    }
+    if (Array.isArray(eventi) && eventi.some((x) => (x.tipo === 'urtoMuro' || x.tipo === 'urtoTappi') && (x.intensita ?? 1) > 0.15)) navigator.vibrate?.(15);
+    for (const t of P.tappi) {
+      if (t === P.attivo && P.fase === 'mira') continue;
+      const s = fis.stato(t.id); if (!s) continue;
+      t.mesh.position.set(s.x, s.y ?? 0, s.z);
+      t.mesh.rotation.set(s.rotX ?? 0, s.rotY ?? 0, s.rotZ ?? 0);
+    }
+    if (P.fase === 'volo') {
+      if (fis.tuttiFermi()) { P.fermoDa += dt; if (P.fermoDa > 0.35) fineLancio(); } else P.fermoDa = 0;
+    }
+  }
+  try { amb.aggiorna?.(dt); } catch (e) { console.error(e); }
+  aggiornaCamera(dt);
+  if (amb.render) { try { amb.render(); } catch (e) { console.error(e); renderer.render(scene, camera); } } else renderer.render(scene, camera);
+  for (const e of document.querySelectorAll('.etichetta')) {
+    v.copy(e._mesh.position); v.y += 0.02; v.project(camera);
+    e.style.left = `${(v.x + 1) / 2 * innerWidth}px`; e.style.top = `${(1 - v.y) / 2 * innerHeight}px`;
+    e.style.display = v.z < 1 ? '' : 'none';
+  }
+  requestAnimationFrame(ciclo);
+}
+requestAnimationFrame(ciclo);
+
+// ---------------------------------------------------------------- intro dell'app (gioco-intro.js)
+// Bandiere vere (tappi.js le carica a richiesta): quando arriva quella di un giocatore del menu, ridisegno le icone.
+{
+  let attesa = 0;
+  const ridisegna = () => {
+    attesa = 0;
+    if ($('menu').hidden) return;
+    if ($('giocatori')?.contains(document.activeElement)) { attesa = setTimeout(ridisegna, 800); return; }
+    try { disegnaMenu(); } catch {}
+    try { disegnaSfida(); } catch {}
+  };
+  try {
+    mT?.suBandieraPronta?.((codice) => { if (righe.some((r) => r.elemento === codice) && !attesa) attesa = setTimeout(ridisegna, 60); });
+    mT?.caricaBandiere?.(righe.map((r) => r.elemento));
+  } catch {}
+}
+
+// All'avvio: "Tocca per iniziare", poi ~7 s di volo sull'arena con la musica; un tocco salta. Non con il link di una stanza.
+if (!new URLSearchParams(location.search).has('stanza') && !new URLSearchParams(location.search).has('nointro')) {
+  $('menu').hidden = true;
+  avviaIntro({
+    radice: $('gioco'), amb, suoni,
+    icona: async (c, l) => { try { await mT?.caricaBandiere?.([c]); } catch {} return mT?.iconaTappoURL?.(c, l) || bandieraURL('stati', c); },
+    vista: (v) => vista(v),
+    sblocca: () => tele.sblocca(),
+  }).then(() => { vista('lancio'); if (P.fase === 'menu') { $('menu').hidden = false; mostraSetup(false); } });
+}

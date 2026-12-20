@@ -1,0 +1,31 @@
+{
+  "name": "Tappi",
+  "short_name": "Tappi",
+  "description": "Tappi corona lanciati con l'elastico su una tavola di legno: vince chi si ferma più vicino al muro.",
+  "lang": "it",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#0e5a8a",
+  "theme_color": "#0e5a8a",
+  "icons": [
+    {
+      "src": "icona-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icona-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "id": "./",
+  "categories": [
+    "games",
+    "sports"
+  ]
+}

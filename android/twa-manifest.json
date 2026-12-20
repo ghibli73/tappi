@@ -1,0 +1,46 @@
+{
+  "packageId": "io.github.ghibli73.tappi",
+  "host": "ghibli73.github.io",
+  "name": "Tappi",
+  "launcherName": "Tappi",
+  "display": "fullscreen",
+  "themeColor": "#0E5A8A",
+  "themeColorDark": "#0E5A8A",
+  "navigationColor": "#0E5A8A",
+  "navigationColorDark": "#0E5A8A",
+  "navigationDividerColor": "#0E5A8A",
+  "navigationDividerColorDark": "#0E5A8A",
+  "backgroundColor": "#0E5A8A",
+  "enableNotifications": false,
+  "startUrl": "/tappi/",
+  "iconUrl": "https://ghibli73.github.io/tappi/icona-512.png",
+  "maskableIconUrl": "https://ghibli73.github.io/tappi/icona-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./tappi-upload.jks",
+    "alias": "tappi"
+  },
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-core",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": false,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://ghibli73.github.io/tappi/",
+  "minSdkVersion": 24,
+  "orientation": "portrait",
+  "fingerprints": [
+    {
+      "name": "upload",
+      "value": "03:B6:74:81:11:96:A2:94:4B:AD:39:D2:F3:2B:C8:F7:F5:53:88:A2:36:67:EB:83:04:7F:85:DD:6A:CA:0C:8F"
+    }
+  ],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "displayOverride": []
+}

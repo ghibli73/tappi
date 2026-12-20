@@ -1,0 +1,44 @@
+# Compila l'app Android (Trusted Web Activity) firmata con la chiave di caricamento.
+# Si avvia a mano da Actions > "App Android" > Run workflow. Risultato: una Release con
+# tappi.aab (da caricare su Google Play) e tappi.apk (da installare a mano per provarla).
+name: App Android
+on:
+  workflow_dispatch:
+    inputs:
+      nome_versione: { description: 'Nome versione (es. 1.0.0)', required: false, default: '' }
+permissions:
+  contents: write
+jobs:
+  compila:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: android-actions/setup-android@v3
+      - name: Numero di versione
+        id: v
+        run: |
+          CODICE=$(( ${{ github.run_number }} + 0 ))
+          NOME="${{ inputs.nome_versione }}"; [ -z "$NOME" ] && NOME="1.0.$CODICE"
+          echo "codice=$CODICE" >> $GITHUB_OUTPUT; echo "nome=$NOME" >> $GITHUB_OUTPUT
+          sed -i "s/versionCode [0-9]*/versionCode $CODICE/; s/versionName \".*\"/versionName \"$NOME\"/" android/app/build.gradle
+      - name: Chiave di firma
+        run: echo "${{ secrets.CHIAVE_ANDROID_B64 }}" | base64 -d > android/tappi-upload.jks
+      - name: Compila
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          FIRMA="-Pandroid.injected.signing.store.file=$PWD/tappi-upload.jks -Pandroid.injected.signing.store.password=${{ secrets.PASSWORD_CHIAVE }} -Pandroid.injected.signing.key.alias=tappi -Pandroid.injected.signing.key.password=${{ secrets.PASSWORD_CHIAVE }}"
+          ./gradlew --no-daemon bundleRelease assembleRelease $FIRMA
+          mkdir -p ../uscita
+          cp app/build/outputs/bundle/release/app-release.aab ../uscita/tappi.aab
+          cp app/build/outputs/apk/release/app-release.apk ../uscita/tappi.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: tappi-android, path: uscita/ }
+      - name: Release
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release create "android-${{ steps.v.outputs.nome }}" uscita/tappi.aab uscita/tappi.apk \
+            --title "Tappi Android ${{ steps.v.outputs.nome }}" \
+            --notes "Versione ${{ steps.v.outputs.nome }} (codice ${{ steps.v.outputs.codice }}). tappi.aab va caricato su Google Play Console; tappi.apk si installa a mano sul telefono per provarla."

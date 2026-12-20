@@ -1,0 +1,373 @@
+Bandiere vere usate nei tappi: codice, nome, licenza e fonte.
+
+AF	Afghanistan	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Afghanistan_(2013%E2%80%932021).svg
+AL	Albania	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Albania.svg
+DZ	Algeria	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Algeria.svg
+AD	Andorra	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Andorra.svg
+AO	Angola	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Angola.svg
+AG	Antigua e Barbuda	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Antigua_and_Barbuda.svg
+SA	Arabia Saudita	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Saudi_Arabia.svg
+AR	Argentina	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Argentina.svg
+AM	Armenia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Armenia.svg
+AU	Australia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Australia_(converted).svg
+AT	Austria	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Austria.svg
+AZ	Azerbaigian	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Azerbaijan.svg
+BS	Bahamas	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_the_Bahamas.svg
+BH	Bahrein	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Bahrain.svg
+BD	Bangladesh	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Bangladesh.svg
+BB	Barbados	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Barbados.svg
+BE	Belgio	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Belgium.svg
+BZ	Belize	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Belize.svg
+BJ	Benin	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Benin.svg
+BT	Bhutan	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Bhutan.svg
+BY	Bielorussia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Belarus.svg
+BO	Bolivia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Bolivia.svg
+BA	Bosnia ed Erzegovina	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Bosnia_and_Herzegovina.svg
+BW	Botswana	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Botswana.svg
+BR	Brasile	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Brazil.svg
+BN	Brunei	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Brunei.svg
+BG	Bulgaria	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Bulgaria.svg
+BF	Burkina Faso	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Burkina_Faso.svg
+BI	Burundi	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Burundi.svg
+KH	Cambogia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Cambodia.svg
+CM	Camerun	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Cameroon.svg
+CA	Canada	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Canada_(Pantone).svg
+CV	Capo Verde	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Cape_Verde_(10-17).svg
+CZ	Cechia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_the_Czech_Republic.svg
+TD	Ciad	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Chad.svg
+CL	Cile	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Chile.svg
+CN	Cina	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_the_People%27s_Republic_of_China.svg
+CY	Cipro	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Cyprus.svg
+VA	Città del Vaticano	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Vatican_City_(2023%E2%80%93present).svg
+CO	Colombia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Colombia.svg
+KM	Comore	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_the_Comoros.svg
+CG	Congo	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_the_Republic_of_the_Congo.svg
+KP	Corea del Nord	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_North_Korea.svg
+KR	Corea del Sud	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_South_Korea.svg
+CI	Costa d'Avorio	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_C%C3%B4te_d%27Ivoire.svg
+CR	Costa Rica	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Costa_Rica.svg
+HR	Croazia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Croatia.svg
+CU	Cuba	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Cuba.svg
+DK	Danimarca	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Denmark.svg
+DM	Dominica	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Dominica.svg
+EC	Ecuador	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Ecuador.svg
+EG	Egitto	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Egypt.svg
+SV	El Salvador	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_El_Salvador.svg
+AE	Emirati Arabi Uniti	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_the_United_Arab_Emirates.svg
+ER	Eritrea	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Eritrea.svg
+EE	Estonia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Estonia.svg
+SZ	Eswatini	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Eswatini.svg
+ET	Etiopia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Ethiopia.svg
+FJ	Figi	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Fiji.svg
+PH	Filippine	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_the_Philippines.svg
+FI	Finlandia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Finland.svg
+FR	Francia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_France.svg
+GA	Gabon	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Gabon.svg
+GM	Gambia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_The_Gambia.svg
+GE	Georgia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Georgia.svg
+DE	Germania	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Germany.svg
+GH	Ghana	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Ghana.svg
+JM	Giamaica	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Jamaica.svg
+JP	Giappone	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Japan.svg
+DJ	Gibuti	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Djibouti.svg
+JO	Giordania	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Jordan.svg
+GR	Grecia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Greece.svg
+GD	Grenada	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Grenada.svg
+GT	Guatemala	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Guatemala.svg
+GN	Guinea	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Guinea.svg
+GQ	Guinea Equatoriale	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Equatorial_Guinea.svg
+GW	Guinea-Bissau	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Guinea-Bissau.svg
+GY	Guyana	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Guyana.svg
+HT	Haiti	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Haiti.svg
+HN	Honduras	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Honduras_(1949%E2%80%932022,_2026%E2%80%93present).svg
+IN	India	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_India.svg
+ID	Indonesia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Indonesia.svg
+IR	Iran	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Iran.svg
+IQ	Iraq	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Iraq.svg
+IE	Irlanda	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Ireland.svg
+IS	Islanda	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Iceland.svg
+MH	Isole Marshall	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_the_Marshall_Islands.svg
+SB	Isole Salomone	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_the_Solomon_Islands.svg
+IL	Israele	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Israel.svg
+IT	Italia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Italy.svg
+KZ	Kazakistan	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Kazakhstan.svg
+KE	Kenya	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Kenya.svg
+KG	Kirghizistan	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Kyrgyzstan.svg
+KI	Kiribati	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Kiribati.svg
+KW	Kuwait	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Kuwait.svg
+LA	Laos	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Laos.svg
+LS	Lesotho	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Lesotho.svg
+LV	Lettonia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Latvia.svg
+LB	Libano	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Lebanon.svg
+LR	Liberia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Liberia.svg
+LY	Libia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Libya.svg
+LI	Liechtenstein	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Liechtenstein.svg
+LT	Lituania	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Lithuania.svg
+LU	Lussemburgo	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Luxembourg.svg
+MK	Macedonia del Nord	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_North_Macedonia.svg
+MG	Madagascar	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Madagascar.svg
+MW	Malawi	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Malawi.svg
+MV	Maldive	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Maldives.svg
+MY	Malesia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Malaysia.svg
+ML	Mali	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Mali.svg
+MT	Malta	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Malta.svg
+MA	Marocco	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Morocco.svg
+MR	Mauritania	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Mauritania.svg
+MU	Mauritius	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Mauritius.svg
+MX	Messico	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Mexico.svg
+FM	Micronesia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_the_Federated_States_of_Micronesia.svg
+MD	Moldavia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Moldova.svg
+MC	Monaco	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Monaco.svg
+MN	Mongolia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Mongolia.svg
+ME	Montenegro	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Montenegro.svg
+MZ	Mozambico	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Mozambique.svg
+MM	Myanmar	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Myanmar.svg
+NA	Namibia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Namibia.svg
+NR	Nauru	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Nauru.svg
+NP	Nepal	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Nepal.svg
+NI	Nicaragua	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Nicaragua.svg
+NE	Niger	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Niger.svg
+NG	Nigeria	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Nigeria.svg
+NO	Norvegia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Norway.svg
+NZ	Nuova Zelanda	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_New_Zealand.svg
+OM	Oman	OGL-om 1.0 (accepted: held back on 2026-10-09 because Article 6 of the licence excludes official government emblems and the file was vectorised from qanoon.om, a site the licence does not name, so it could not be confirmed to cover a flag; John, 2026-11-17: Oman should be allowed, it is world data, keep (docs/decisions.md)) — autore: See File history below for details. — https://commons.wikimedia.org/wiki/File:Flag_of_Oman.svg
+NL	Paesi Bassi	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_the_Netherlands.svg
+PK	Pakistan	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Pakistan.svg
+PW	Palau	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Palau.svg
+PS	Palestina	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Palestine.svg
+PA	Panama	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Panama.svg
+PG	Papua Nuova Guinea	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Papua_New_Guinea.svg
+PY	Paraguay	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Paraguay.svg
+PE	Perù	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Peru.svg
+PL	Polonia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Poland.svg
+PT	Portogallo	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Portugal_(official).svg
+QA	Qatar	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Qatar.svg
+GB	Regno Unito	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_the_United_Kingdom_(3-5).svg
+CF	Repubblica Centrafricana	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_the_Central_African_Republic.svg
+CD	Repubblica Democratica del Congo	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_the_Democratic_Republic_of_the_Congo.svg
+DO	Repubblica Dominicana	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_the_Dominican_Republic.svg
+RO	Romania	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Romania.svg
+RW	Ruanda	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Rwanda.svg
+RU	Russia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Russia.svg
+KN	Saint Kitts e Nevis	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Saint_Kitts_and_Nevis.svg
+VC	Saint Vincent e Grenadine	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Saint_Vincent_and_the_Grenadines.svg
+WS	Samoa	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Samoa.svg
+SM	San Marino	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_San_Marino.svg
+LC	Santa Lucia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Saint_Lucia.svg
+ST	São Tomé e Príncipe	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_S%C3%A3o_Tom%C3%A9_and_Pr%C3%ADncipe.svg
+SN	Senegal	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Senegal.svg
+RS	Serbia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Serbia.svg
+SC	Seychelles	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Seychelles.svg
+SL	Sierra Leone	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Sierra_Leone.svg
+SG	Singapore	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Singapore.svg
+SY	Siria	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Syria_(2025-).svg
+SK	Slovacchia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Slovakia.svg
+SI	Slovenia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Slovenia.svg
+SO	Somalia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Somalia.svg
+ES	Spagna	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Spain.svg
+LK	Sri Lanka	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Sri_Lanka.svg
+US	Stati Uniti	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_the_United_States_(DDD-F-416E_specifications).svg
+SS	Sud Sudan	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_South_Sudan.svg
+ZA	Sudafrica	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_South_Africa.svg
+SD	Sudan	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Sudan.svg
+SR	Suriname	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Suriname.svg
+SE	Svezia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Sweden.svg
+CH	Svizzera	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Switzerland.svg
+TJ	Tagikistan	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Tajikistan.svg
+TZ	Tanzania	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Tanzania.svg
+TH	Thailandia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Thailand.svg
+TL	Timor Est	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_East_Timor.svg
+TG	Togo	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Togo_(3-2).svg
+TO	Tonga	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Tonga.svg
+TT	Trinidad e Tobago	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Trinidad_and_Tobago.svg
+TN	Tunisia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Tunisia.svg
+TR	Turchia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Turkey.svg
+TM	Turkmenistan	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Turkmenistan.svg
+TV	Tuvalu	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Tuvalu.svg
+UA	Ucraina	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Ukraine.svg
+UG	Uganda	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Uganda.svg
+HU	Ungheria	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Hungary.svg
+UY	Uruguay	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Uruguay.svg
+UZ	Uzbekistan	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Uzbekistan.svg
+VU	Vanuatu	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Vanuatu.svg
+VE	Venezuela	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Venezuela.svg
+VN	Vietnam	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Vietnam.svg
+YE	Yemen	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Yemen.svg
+ZM	Zambia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Zambia.svg
+ZW	Zimbabwe	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Zimbabwe.svg
+XAB	Abcasia	Pubblico dominio (raccolta hayleox/flags, da Wikimedia Commons)
+XK	Kosovo	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Kosovo.svg
+XN-KUR	Kurdistan	MIT (flag-icons, Panayiotis Lipiridis)
+XN-PRI	Porto Rico	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Puerto_Rico.svg
+XN-QUE	Québec	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Quebec.svg
+EH	Sahara Occidentale	Pubblico dominio (hata)
+TW	Taiwan	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_the_Republic_of_China.svg
+IT-ABR	Abruzzo	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Abruzzo.svg
+IT-BAS	Basilicata	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Basilicata.svg
+IT-CAL	Calabria	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Calabria.svg
+IT-CAM	Campania	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Campania.svg
+IT-FVG	Friuli-Venezia Giulia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Friuli-Venezia_Giulia.svg
+IT-LAZ	Lazio	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Lazio.svg
+IT-LIG	Liguria	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Liguria.svg
+IT-LOM	Lombardia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Lombardy.svg
+IT-MAR	Marche	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Marche.svg
+IT-MOL	Molise	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Molise.svg
+IT-PIE	Piemonte	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Piedmont.svg
+IT-SIC	Sicilia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Sicily_(revised).svg
+IT-TAA	Trentino-Alto Adige	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Trentino-South_Tyrol.svg
+IT-UMB	Umbria	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Umbria.svg
+IT-VDA	Valle d'Aosta	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Valle_d%27Aosta.svg
+AX	Åland	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_%C3%85land.svg
+FR-ALS	Alsazia	Pubblico dominio (raccolta hayleox/flags, da Wikimedia Commons)
+AT-4	Alta Austria	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Tirol_and_Upper_Austria.svg
+DE-HH	Amburgo	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Hamburg.svg
+ES-AN	Andalusia	Pubblico dominio (raccolta hayleox/flags, da Wikimedia Commons)
+FR-AQU	Aquitania	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Nouvelle-Aquitaine.svg
+ES-AR	Aragona	Pubblico dominio (raccolta hayleox/flags, da Wikimedia Commons)
+DE-HE	Assia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Hesse.svg
+ES-AS	Asturie	Pubblico dominio (raccolta hayleox/flags, da Wikimedia Commons)
+PT-20	Azzorre	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_the_Azores.svg
+DE-BW	Baden-Württemberg	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Baden-W%C3%BCrttemberg.svg
+AT-3	Bassa Austria	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Lower_Austria.svg
+DE-NI	Bassa Sassonia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Lower_Saxony.svg
+DE-BY	Baviera	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Bavaria_(lozengy).svg
+DE-BE	Berlino	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Berlin.svg
+NL-NB	Brabante Settentrionale	Public domain — https://commons.wikimedia.org/wiki/File:North_Brabant-Flag.svg
+DE-BB	Brandeburgo	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Brandenburg.svg
+DE-HB	Brema	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Bremen.svg
+FR-BRE	Bretagna	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Brittany_(Gwenn_ha_du).svg
+AT-1	Burgenland	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Burgenland.svg
+ES-CN	Canarie	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_the_Canary_Islands.svg
+ES-CB	Cantabria	Pubblico dominio (raccolta hayleox/flags, da Wikimedia Commons)
+CH-AR	Canton Appenzello Esterno	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Appenzell_Ausserrhoden.svg
+CH-AI	Canton Appenzello Interno	Public domain — https://commons.wikimedia.org/wiki/File:CHE_Appenzell_Innerrhoden_Flag.svg
+CH-AG	Canton Argovia	Public domain — https://commons.wikimedia.org/wiki/File:CHE_Aargau_Flag.svg
+CH-BL	Canton Basilea Campagna	Public domain — https://commons.wikimedia.org/wiki/File:CHE_Basel-Landschaft_Flag.svg
+CH-BS	Canton Basilea Città	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Basel.svg
+CH-BE	Canton Berna	Public domain — https://commons.wikimedia.org/wiki/File:CHE_Bern_BE_Flag.svg
+CH-FR	Canton Friburgo	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Fribourg.svg
+CH-GE	Canton Ginevra	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Geneva.svg
+CH-JU	Canton Giura	Public domain — https://commons.wikimedia.org/wiki/File:CHE_Jura_Flag.svg
+CH-GL	Canton Glarona	Public domain — https://commons.wikimedia.org/wiki/File:CHE_Kanton_Glarus_Flag.svg
+CH-GR	Canton Grigioni	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Graub%C3%BCnden.svg
+CH-LU	Canton Lucerna	Public domain — https://commons.wikimedia.org/wiki/File:CHE_Luzern_Flag.svg
+CH-NE	Canton Neuchâtel	Public domain — https://commons.wikimedia.org/wiki/File:CHE_Canton_de_Neuch%C3%A2tel_Flag.svg
+CH-NW	Canton Nidvaldo	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Nidwalden.svg
+CH-OW	Canton Obvaldo	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Obwalden.svg
+CH-SG	Canton San Gallo	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Sankt_Gallen_2011.svg
+CH-SH	Canton Sciaffusa	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Schaffhausen.svg
+CH-SO	Canton Soletta	Public domain — https://commons.wikimedia.org/wiki/File:CHE_Solothurn_SO_Flag.svg
+CH-SZ	Canton Svitto	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Schwyz.svg
+CH-TI	Canton Ticino	Public domain — https://commons.wikimedia.org/wiki/File:CHE_Ticino_Flag.svg
+CH-TG	Canton Turgovia	Public domain — https://commons.wikimedia.org/wiki/File:CHE_Thurgau_Flag.svg
+CH-UR	Canton Uri	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Uri.svg
+CH-VS	Canton Vallese	Public domain — https://commons.wikimedia.org/wiki/File:CHE_Valais_Flag.svg
+CH-VD	Canton Vaud	Public domain — https://commons.wikimedia.org/wiki/File:CHE_Vaud_Flag.svg
+CH-ZG	Canton Zugo	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Zug.svg
+CH-ZH	Canton Zurigo	Public domain — https://commons.wikimedia.org/wiki/File:CHE_Z%C3%BCrich_Flag.svg
+AT-2	Carinzia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Carinthia.svg
+ES-CL	Castiglia e León	CC BY 3.0 — autore: Rastrojo (D•ES) — https://commons.wikimedia.org/wiki/File:Flag_of_Castile_and_Le%C3%B3n.svg
+ES-CM	Castiglia-La Mancia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Castile-La_Mancha.svg
+ES-CT	Catalogna	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Catalonia.svg
+FR-CVL	Centro-Valle della Loira	Pubblico dominio (raccolta hayleox/flags, da Wikimedia Commons)
+ES-CE	Ceuta	Pubblico dominio (raccolta hayleox/flags, da Wikimedia Commons)
+ES-MD	Comunità di Madrid	CC0 — https://commons.wikimedia.org/wiki/File:Flag_of_the_Community_of_Madrid.svg
+ES-VC	Comunità Valenciana	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_the_Land_of_Valencia_(official).svg
+FR-COR	Corsica	CC0 — https://commons.wikimedia.org/wiki/File:Flag_of_Corsica.svg
+NL-DR	Drenthe	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Drenthe.svg
+ES-EX	Estremadura	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Extremadura,_Spain_(with_coat_of_arms).svg
+NL-FL	Flevoland	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Flevoland.svg
+NL-FR	Frisia	Public domain — https://commons.wikimedia.org/wiki/File:Frisian_flag.svg
+ES-GA	Galizia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Galicia.svg
+GB-WLS	Galles	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Wales.svg
+NL-GE	Gheldria	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Gelderland.svg
+GI	Gibilterra	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Gibraltar.svg
+GL	Groenlandia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Greenland.svg
+NL-GR	Groninga	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Groningen.svg
+GG	Guernsey	CC0 — https://commons.wikimedia.org/wiki/File:Flag_of_Guernsey.svg
+FR-IDF	Île-de-France	Pubblico dominio (raccolta hayleox/flags, da Wikimedia Commons)
+GB-ENG	Inghilterra	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_England.svg
+IM	Isola di Man	CC0 — https://commons.wikimedia.org/wiki/File:Flag_of_the_Isle_of_Man.svg
+ES-IB	Isole Baleari	CC0 — https://commons.wikimedia.org/wiki/File:Flag_of_the_Balearic_Islands.svg
+FO	Isole Fær Øer	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_the_Faroe_Islands.svg
+JE	Jersey	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Jersey.svg
+ES-RI	La Rioja	CC BY 2.5 — autore: jynus — https://commons.wikimedia.org/wiki/File:Flag_of_La_Rioja_(with_coat_of_arms).svg
+NL-LI	Limburgo (Paesi Bassi)	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Limburg_(Netherlands).svg
+FR-LOR	Lorena	Pubblico dominio (raccolta hayleox/flags, da Wikimedia Commons)
+PT-30	Madeira	Pubblico dominio (raccolta hayleox/flags, da Wikimedia Commons)
+DE-MV	Meclemburgo-Pomerania Anteriore	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Mecklenburg-Western_Pomerania.svg
+ES-ML	Melilla	Pubblico dominio (raccolta hayleox/flags, da Wikimedia Commons)
+ES-NC	Navarra	Public domain — https://commons.wikimedia.org/wiki/File:Bandera_de_Navarra.svg
+FR-NOR	Normandia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Normandie.svg
+NL-ZH	Olanda Meridionale	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Zuid-Holland.svg
+NL-NH	Olanda Settentrionale	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_North_Holland.svg
+NL-OV	Overijssel	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Overijssel.svg
+ES-PV	Paesi Baschi	Pubblico dominio (raccolta hayleox/flags, da Wikimedia Commons)
+FR-PDL	Paesi della Loira	Pubblico dominio (raccolta hayleox/flags, da Wikimedia Commons)
+FR-PAC	Provenza-Alpi-Costa Azzurra	Pubblico dominio (raccolta hayleox/flags, da Wikimedia Commons)
+ES-MC	Regione di Murcia	CC0 — https://commons.wikimedia.org/wiki/File:Flag_of_the_Region_of_Murcia.svg
+DE-NW	Renania Settentrionale-Vestfalia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_North_Rhine-Westphalia.svg
+DE-RP	Renania-Palatinato	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Rhineland-Palatinate.svg
+DE-SL	Saarland	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Saarland.svg
+AT-5	Salisburgo	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Salzburg,_Vienna,_Vorarlberg.svg
+DE-SN	Sassonia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Saxony.svg
+DE-ST	Sassonia-Anhalt	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Saxony-Anhalt_(state).svg
+DE-SH	Schleswig-Holstein	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Schleswig-Holstein.svg
+GB-SCT	Scozia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Scotland.svg
+AT-6	Stiria	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Styria.svg
+AT-7	Tirolo	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Tirol_and_Upper_Austria.svg
+DE-TH	Turingia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Thuringia.svg
+NL-UT	Utrecht	Public domain — https://commons.wikimedia.org/wiki/File:Utrecht_(province)-Flag.svg
+AT-9	Vienna	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Salzburg,_Vienna,_Vorarlberg.svg
+AT-8	Vorarlberg	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Salzburg,_Vienna,_Vorarlberg.svg
+NL-ZE	Zelanda	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Zeeland.svg
+US-AL	Alabama	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Alabama.svg
+US-AK	Alaska	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Alaska.svg
+US-AZ	Arizona	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Arizona.svg
+US-AR	Arkansas	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Arkansas.svg
+US-CA	California	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_California.svg
+US-CO	Colorado	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Colorado.svg
+US-CT	Connecticut	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Connecticut.svg
+US-DE	Delaware	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Delaware.svg
+US-FL	Florida	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Florida.svg
+US-GA	Georgia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_the_State_of_Georgia.svg
+US-HI	Hawaii	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Hawaii.svg
+US-ID	Idaho	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Idaho.svg
+US-IL	Illinois	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Illinois.svg
+US-IN	Indiana	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Indiana.svg
+US-IA	Iowa	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Iowa.svg
+US-KS	Kansas	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Kansas.svg
+US-KY	Kentucky	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Kentucky.svg
+US-LA	Louisiana	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Louisiana.svg
+US-ME	Maine	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Maine.svg
+US-MD	Maryland	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Maryland.svg
+US-MA	Massachusetts	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Massachusetts.svg
+US-MI	Michigan	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Michigan.svg
+US-MN	Minnesota	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Minnesota.svg
+US-MS	Mississippi	Copyrighted free use (accepted: the holder allows any use for any purpose with no condition, freer than CC BY; John, 2026-10-09: include Mississippi) — https://commons.wikimedia.org/wiki/File:Flag_of_Mississippi.svg
+US-MO	Missouri	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Missouri.svg
+US-MT	Montana	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Montana.svg
+US-NE	Nebraska	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Nebraska.svg
+US-NV	Nevada	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Nevada.svg
+US-NH	New Hampshire	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_New_Hampshire.svg
+US-NJ	New Jersey	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_New_Jersey.svg
+US-NM	New Mexico	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_New_Mexico.svg
+US-NY	New York	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_New_York.svg
+US-NC	North Carolina	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_North_Carolina.svg
+US-ND	North Dakota	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_North_Dakota.svg
+US-OH	Ohio	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Ohio.svg
+US-OK	Oklahoma	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Oklahoma.svg
+US-OR	Oregon	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Oregon.svg
+US-PA	Pennsylvania	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Pennsylvania.svg
+US-RI	Rhode Island	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Rhode_Island.svg
+US-SC	South Carolina	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_South_Carolina.svg
+US-SD	South Dakota	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_South_Dakota.svg
+US-TN	Tennessee	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Tennessee.svg
+US-TX	Texas	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Texas.svg
+US-UT	Utah	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Utah.svg
+US-VT	Vermont	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Vermont.svg
+US-VA	Virginia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Virginia.svg
+US-WA	Washington	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Washington.svg
+US-WV	West Virginia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_West_Virginia.svg
+US-WI	Wisconsin	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Wisconsin.svg
+US-WY	Wyoming	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Wyoming.svg

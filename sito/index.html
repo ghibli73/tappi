@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Tappi</title>
+<meta name="claude:search" content="Gioco 3D di tappi corona lanciati con un elastico su una pista dritta: vince chi ferma il tappo più vicino al muro in fondo. Si tende l'elastico trascinando il dito all'indietro e si mira di lato, contro amici o bot di vari livelli. Stile spiaggia estiva, simile al gioco dei tappini o alle bocce.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0e5a8a">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="icona-192.png">
+<link rel="apple-touch-icon" href="icona-192.png">
+<link rel="stylesheet" href="./esterni/font/font.css">
+<script type="importmap">
+{ "imports": {
+  "three": "./esterni/three/build/three.module.js",
+  "three/addons/": "./esterni/three/examples/jsm/"
+} }
+</script>
+<style>
+:root{color-scheme:light;--mare:#0e5a8a;--sabbia:#f4dfb0;--rosso:#d62828;--ink:#13202b;--carta:#fffaf0}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--mare);color:var(--ink);font:17px/1.45 Nunito,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+canvas{display:block;touch-action:none;position:fixed;inset:0;width:100%;height:100%}
+button,select,input{font:inherit;font-size:16px}
+#gioco button[hidden]{display:none}
+#gioco button{min-height:44px;border:0;border-radius:999px;padding:10px 22px;font-weight:800;cursor:pointer;background:var(--rosso);color:#fff;box-shadow:0 3px 0 #8e1515}
+#gioco button:active{transform:translateY(2px);box-shadow:0 1px 0 #8e1515}
+#gioco button.sec{background:#fff;color:var(--ink);box-shadow:0 3px 0 #b9a77e}
+#gioco :is(button,select,input):focus-visible{outline:3px solid #ffd84a;outline-offset:2px}
+#gioco select,#gioco input{min-height:48px;font-weight:700;border:2px solid #d8c48f;border-radius:12px;padding:6px 10px;background:#fff;color:var(--ink)}
+h1,h2{font-family:"Lilita One",Nunito,sans-serif;font-weight:400;line-height:1.05;margin:0}
+.strato{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 16px 16px;overflow:auto;z-index:5}
+.strato[hidden]{display:none}
+.scheda{background:var(--carta);border-radius:22px;padding:22px 20px;width:min(520px,100%);max-height:100%;overflow:auto;box-shadow:0 10px 40px #0005}
+.riga-btn{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.riga-btn button{flex:1 1 140px}
+.campo[hidden]{display:none}
+#hud{position:fixed;left:0;right:0;top:0;padding:max(10px,env(safe-area-inset-top)) 12px 0;display:flex;flex-direction:column;gap:6px;pointer-events:none;z-index:3}
+#hud[hidden]{display:none}
+.barra[hidden]{display:none}
+.barra{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pillola{background:#fffaf0e6;border-radius:999px;padding:4px 12px;font-weight:800;font-size:14px;display:flex;align-items:center;gap:6px}
+.pillola img{width:20px;height:20px;object-fit:contain}
+.pillola.attivo{outline:3px solid #ffd84a}
+#turno{position:fixed;left:0;right:0;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 118px);text-align:center;font-family:"Lilita One",sans-serif;color:#fff;font-size:clamp(20px,5.5vw,26px);line-height:1.1;text-shadow:0 2px 3px #000a;padding:0 12px}
+#mancheInfo{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+#turno small{display:block;font:700 14px Nunito,sans-serif;opacity:.9}
+.barra:first-child{flex-wrap:nowrap}
+#esci{pointer-events:auto;min-height:36px;padding:4px 14px;margin-left:auto}
+#aiuto{position:fixed;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom));text-align:center;color:#fff;font-weight:800;text-shadow:0 1px 3px #000a;pointer-events:none;z-index:3;padding:0 16px}
+#potenza{position:fixed;left:50%;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 34px);transform:translateX(-50%);width:min(320px,70vw);height:16px;border-radius:999px;background:#0006;overflow:hidden;z-index:3;pointer-events:none}
+#potenza div{height:100%;width:0;background:linear-gradient(90deg,#ffd84a,#ff8a3d,#d62828)}
+#potenza[hidden],#aiuto[hidden],#elastici[hidden]{display:none}
+#elastici{position:fixed;left:0;right:0;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 60px);display:flex;justify-content:center;gap:6px;z-index:3;padding:0 8px}
+#elastici button{min-width:52px;min-height:48px;padding:4px 8px;border-radius:12px;display:flex;flex-direction:column;align-items:center;line-height:1.1;font-size:18px}
+#elastici small{font-size:11px;font-weight:700}
+#elastici button:disabled{opacity:.75}
+#cerimonia[hidden]{display:none}
+#cerimonia{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:0 16px calc(28px + env(safe-area-inset-bottom));background:linear-gradient(to top,#0009 0,#0000 32%);color:#fff;text-align:center;cursor:pointer}
+#cerimonia .c-campione{font:400 30px/1.1 'Lilita One',Impact,sans-serif;letter-spacing:.5px;text-shadow:0 2px 10px #000;margin:0}
+#cerimonia .c-inno{font-size:17px;font-weight:700;margin:6px 0 0;opacity:.92;text-shadow:0 1px 6px #000}
+#cerimonia .c-salta{font-size:15px;margin:12px 0 0;opacity:.7}
+#avviso{white-space:pre-line;position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:#13202bd9;color:#fff;padding:12px 22px;border-radius:16px;font-weight:800;font-size:20px;text-align:center;z-index:4;pointer-events:none;transition:opacity .3s}
+#avviso[hidden]{display:none}
+.etichetta{position:fixed;transform:translate(-50%,-130%);background:#fffaf0;border-radius:8px;padding:2px 8px;font-weight:800;font-size:13px;white-space:nowrap;z-index:2;pointer-events:none;box-shadow:0 2px 6px #0004}
+.etichetta.primo{background:#ffd84a}
+table{width:100%;border-collapse:collapse;margin:10px 0}
+td,th{padding:6px 4px;text-align:left;border-bottom:1px solid #e6d7b0}
+td.n,th.n{text-align:right}
+.vincitore{font-size:clamp(28px,8vw,40px);color:var(--rosso);margin:6px 0 4px}
+#classificaCorpo .riga{padding:6px 0;border-bottom:1px solid #e6d7b0}
+#moduli{margin-top:14px}
+/* ---- menu (home + scelta giocatori): pensato per il pollice, testi grandi ---- */
+#menu{background:radial-gradient(120% 70% at 50% 0%,#2a86c2 0,#0e5a8a 45%,#083a5c 100%);align-items:flex-start}
+#menu [hidden]{display:none!important}
+#menu .home{width:min(440px,100%);margin:auto;display:flex;flex-direction:column;gap:14px;padding-bottom:8px}
+#menu .logo{text-align:center;color:#fff;margin-top:4px}
+#menu .logo img{display:block;margin:0 auto -6px;filter:drop-shadow(0 8px 10px #0006);animation:logoGira 6s ease-in-out infinite}
+@keyframes logoGira{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
+#menu h1{font-size:clamp(56px,17vw,80px);letter-spacing:2px;color:#fff;text-shadow:0 5px 0 #0a3d5e,0 10px 20px #0006;margin:0;text-align:center}
+#menu .motto{margin:2px 0 0;color:#cfe8f7;font-weight:800;font-size:16px;letter-spacing:.5px}
+#gioco .sfida{display:flex;flex-direction:column;align-items:stretch;gap:6px;background:#fffaf0;color:var(--ink);border-radius:20px;padding:12px 14px;box-shadow:0 4px 0 #b9a77e;text-align:left;min-height:64px}
+.sfida .vs{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;font-size:18px;font-weight:800}
+.sfida .vs .g{display:flex;align-items:center;gap:6px;min-width:0}
+.sfida .vs img{width:36px;height:36px}
+.sfida .vs .nome{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:9em}
+.sfida .vs .liv{display:block;font-size:13px;font-weight:700;color:#4d5964}
+.sfida .vs .contro{font-family:"Lilita One",sans-serif;color:var(--rosso);font-size:20px}
+.sfida .cambia{text-align:center;font-size:14px;font-weight:800;color:#0e5a8a}
+#gioco button.grande{min-height:60px;font-family:"Lilita One",sans-serif;font-weight:400;font-size:28px;letter-spacing:1px;border-radius:20px;box-shadow:0 5px 0 #8e1515,0 10px 20px #0004;width:100%}
+#gioco button.grande:active{box-shadow:0 2px 0 #8e1515}
+.griglia{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#gioco button.tile{background:#fffaf0;color:var(--ink);box-shadow:0 4px 0 #b9a77e;border-radius:18px;min-height:76px;padding:10px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:16px;line-height:1.15}
+.tile .ico{font-size:26px;line-height:1}
+.impostazioni{display:flex;justify-content:center;gap:12px}
+#gioco button.ico-btn{min-width:52px;min-height:52px;padding:0;border-radius:50%;background:#ffffff26;color:#fff;box-shadow:none;font-size:24px;line-height:1}
+#gioco button.ico-btn[aria-pressed=false]{opacity:.55}
+#menu .setup{margin:auto;display:flex;flex-direction:column;gap:10px}
+.setup .testa{display:flex;align-items:center;gap:8px}
+.setup h2{font-size:30px}
+#gioco .setup button.indietro{background:#0e5a8a1a;color:var(--ink);font-size:32px;min-width:48px;min-height:48px}
+.giocatore{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:16px;background:#fff;border:2px solid #eadbb4;margin-bottom:10px}
+.giocatore .g-testa{display:grid;grid-template-columns:52px minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center}
+.giocatore .g-campi{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.giocatore .g-campi .tutta{grid-column:1/3}
+.giocatore .tappo{width:52px;height:52px}
+.giocatore .num{font:400 15px "Lilita One",sans-serif;color:#0e5a8a;letter-spacing:.5px}
+.campo{display:flex;align-items:center;gap:10px;margin:4px 0;font-weight:800;font-size:17px}
+.campo select{flex:1}
+.piccolo{font-size:14px;line-height:1.4;color:#4d5964;margin:0}
+.piccolo.chiaro{color:#cfe8f7;text-align:center}
+h2{letter-spacing:.3px}
+.scheda p{font-size:17px;line-height:1.5}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="gioco">
+<div id="menu" class="strato">
+  <div class="home" id="home">
+    <div class="logo">
+      <img id="logoTappo" alt="" width="120" height="120">
+      <h1>Tappi</h1>
+      <p class="motto">Il mondiale dei tappi corona</p>
+    </div>
+    <button class="sfida" id="sfida" aria-label="Cambia giocatori e nazioni">
+      <span id="sfidaVs" class="vs"></span>
+      <span class="cambia">Cambia giocatori ›</span>
+    </button>
+    <button class="grande" id="gioca">Gioca</button>
+    <div class="griglia">
+      <button class="tile" id="inDue" hidden><span class="ico" aria-hidden="true">📱</span>Con un amico</button>
+      <button class="tile" id="apriCampionati" hidden><span class="ico" aria-hidden="true">🏆</span>Campionati</button>
+      <button class="tile" id="apriClassifica"><span class="ico" aria-hidden="true">📊</span>Classifiche</button>
+      <button class="tile" id="apriRegole"><span class="ico" aria-hidden="true">📖</span>Come si gioca</button>
+    </div>
+    <div class="impostazioni">
+      <button class="ico-btn" id="menuSuono" aria-label="Suono">🔊</button>
+      <button class="ico-btn" id="menuVoce" aria-label="Telecronaca">🎙️</button>
+      <button class="ico-btn" id="schermoIntero" aria-label="Schermo intero">⛶</button>
+    </div>
+    <p class="piccolo chiaro" id="moduli" hidden></p>
+  </div>
+  <div class="scheda setup" id="setup" hidden>
+    <div class="testa"><button class="ico-btn indietro" id="setupIndietro" aria-label="Indietro">‹</button><h2>Giocatori</h2></div>
+    <p class="piccolo">Ognuno rappresenta una nazione. Se non scrivi un nome, resta quello della nazione.</p>
+    <div id="giocatori"></div>
+    <div class="riga-btn">
+      <button class="sec" id="piuGiocatore">+ Giocatore</button>
+      <button class="sec" id="menoGiocatore">− Giocatore</button>
+    </div>
+    <label class="campo" id="campoLegno" hidden><span>Tavola</span><select id="legno"></select></label>
+    <label class="campo" id="campoArena" hidden><span>Campo</span><select id="arena"></select></label>
+    <button class="grande" id="setupGioca">Gioca</button>
+  </div>
+</div>
+
+<div id="regole" class="strato" hidden>
+  <div class="scheda">
+    <h2 style="font-size:28px">Come si gioca</h2>
+    <p>Appoggia il dito sullo schermo e <b>trascina verso il basso</b> per tendere l'elastico: più tiri, più il tappo va lontano. <b>Sposta il dito di lato</b> per mirare. Lascia per lanciare.</p>
+    <p>Ognuno ha <b>5 tappi</b>, uno per ogni elastico. I tappi <b>restano in pista</b> fino alla fine, come a bocce: si possono colpire, spostare, bocciare o usare per coprire i propri. Le sponde di legno e la parete di gomma fanno rimbalzare il tappo; se si ferma prima della linea di lancio è fuori.</p>
+    <p><b>Lancia sempre chi è dietro</b>: dopo il primo tiro tocca a chi ha il miglior tappo più lontano dal muro, finché non passa in punto o finisce i tappi. Chi è in punto aspetta e difende.</p>
+    <p>Sulla tavola ci sono tre <b>fasce</b> vicino al muro. A fine mano ogni tappo vale per la fascia in cui si ferma: entro <b>5 cm</b> dal muro <b>3 punti</b>, entro <b>20 cm</b> <b>2 punti</b>, entro <b>50 cm</b> <b>1 punto</b>. Si giocano più mani: vince chi arriva per primo a <b>11 punti</b>.</p>
+    <p>Prima di ogni lancio scegli l'<b>elastico</b> con i pulsanti da 1 (morbido) a 5 (durissimo): più è duro, più spinge, ma è meno preciso. Ogni tiro va fatto con un elastico diverso.</p>
+    <p>A fine partita c'è la <b>premiazione</b> sul podio con l'inno del vincitore (tocca lo schermo per saltarla).</p>
+    <p class="piccolo">Inni: aperture degli inni nazionali dal pacchetto anthem-scores, ricavate da partiture di Wikipedia e Wikimedia Commons (pubblico dominio, CC0 o CC BY-SA). Autori e licenze di ogni inno: <a href="inni/CREDITI.md" target="_blank" rel="noopener" style="color:inherit">crediti degli inni</a>. Bandiere: disegni liberi da Wikimedia Commons e dalle raccolte flag-icons, hayleox/flags e google/region-flags ; Castiglia e León di Rastrojo (CC BY 3.0), La Rioja di jynus (CC BY 2.5) (<a href="bandiere/CREDITI.txt" target="_blank" rel="noopener" style="color:inherit">crediti delle bandiere</a>). Voce della telecronaca generata con ElevenLabs.</p>
+    <div class="riga-btn"><button data-chiudi>Ho capito</button></div>
+  </div>
+</div>
+
+<div id="classifica" class="strato" hidden>
+  <div class="scheda">
+    <h2 style="font-size:28px;margin-bottom:8px">Classifiche</h2>
+    <div id="classificaCorpo"></div>
+    <div class="riga-btn"><button data-chiudi>Indietro</button></div>
+  </div>
+</div>
+
+<div id="fineManche" class="strato" hidden style="align-items:flex-end;pointer-events:none">
+  <div class="scheda" style="pointer-events:auto">
+    <h2 id="fmTitolo" style="font-size:26px"></h2>
+    <table><thead><tr><th>Giocatore</th><th class="n">Mano</th><th class="n">Totale</th></tr></thead><tbody id="fmCorpo"></tbody></table>
+    <div class="riga-btn"><button id="continua">Continua</button></div>
+  </div>
+</div>
+
+<div id="cerimonia" hidden>
+  <p class="c-campione" id="cCampione"></p>
+  <p class="c-inno" id="cInno"></p>
+  <p class="c-salta">Tocca per continuare</p>
+</div>
+
+<div id="finePartita" class="strato" hidden>
+  <div class="scheda">
+    <p class="piccolo" style="margin:0">Partita finita</p>
+    <h2 class="vincitore" id="fpVincitore"></h2>
+    <table><thead><tr><th>Giocatore</th><th class="n">Punti</th><th class="n">Tappo migliore</th></tr></thead><tbody id="fpCorpo"></tbody></table>
+    <div class="riga-btn"><button id="tornaTorneo" hidden>Torna al torneo</button><button id="rivincita">Rivincita</button><button class="sec" id="classificaFine">Classifiche</button><button class="sec" id="tornaMenu">Menu</button></div>
+  </div>
+</div>
+
+<div id="confermaEsci" class="strato" hidden>
+  <div class="scheda">
+    <h2 style="font-size:26px">Lasciare la partita?</h2>
+    <p>La partita in corso non verrà salvata nelle classifiche.</p>
+    <div class="riga-btn"><button id="esciSi">Sì, torna al menu</button><button class="sec" data-chiudi>Continua a giocare</button></div>
+  </div>
+</div>
+
+<div id="hud" hidden>
+  <div class="barra"><span class="pillola" id="mancheInfo"></span><button class="sec" id="suono" aria-label="Suono" style="pointer-events:auto;min-height:40px;min-width:44px;padding:4px 8px;margin-left:auto;font-size:20px">🔊</button><button class="sec" id="voce" hidden aria-label="Telecronaca" style="pointer-events:auto;min-height:40px;min-width:44px;padding:4px 8px;margin-left:0;font-size:20px">🎙️</button><button class="sec" id="esci" style="margin-left:0">Menu</button></div>
+  <div class="barra" id="punteggi"></div>
+  <div id="turno"></div>
+</div>
+<div id="elastici" hidden></div>
+<div id="potenza" hidden><div></div></div>
+<div id="aiuto" hidden></div>
+<div id="avviso" hidden></div>
+
+</div>
+<script type="module" src="./gioco.js"></script>
+</body>
+</html>
