@@ -49,8 +49,10 @@ h1,h2{font-family:"Lilita One",Nunito,sans-serif;font-weight:400;line-height:1.0
 .barra:first-child{flex-wrap:nowrap}
 #esci{pointer-events:auto;min-height:36px;padding:4px 14px;margin-left:auto}
 #aiuto{position:fixed;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom));text-align:center;color:#fff;font-weight:800;text-shadow:0 1px 3px #000a;pointer-events:none;z-index:3;padding:0 16px}
-#potenza{position:fixed;left:50%;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 34px);transform:translateX(-50%);width:min(320px,70vw);height:16px;border-radius:999px;background:#0006;overflow:hidden;z-index:3;pointer-events:none}
+/* forza dell'elastico: in alto, dove il dito che tira verso il basso non arriva */
+#potenza{position:fixed;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 54px);transform:translateX(-50%);width:min(360px,80vw);height:26px;border-radius:999px;background:#000a;border:2px solid #fff8;box-shadow:0 3px 10px #0008;overflow:hidden;z-index:4;pointer-events:none}
 #potenza div{height:100%;width:0;background:linear-gradient(90deg,#ffd84a,#ff8a3d,#d62828)}
+#potenza span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:400 16px "Lilita One",sans-serif;color:#fff;letter-spacing:.5px;text-shadow:0 1px 2px #000,0 0 6px #000}
 #potenza[hidden],#aiuto[hidden],#elastici[hidden]{display:none}
 #elastici{position:fixed;left:0;right:0;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 60px);display:flex;justify-content:center;gap:6px;z-index:3;padding:0 8px}
 #elastici button{min-width:52px;min-height:48px;padding:4px 8px;border-radius:12px;display:flex;flex-direction:column;align-items:center;line-height:1.1;font-size:18px}
@@ -113,14 +115,23 @@ td.n,th.n{text-align:right}
 h2{letter-spacing:.3px}
 .scheda p{font-size:17px;line-height:1.5}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+#avvio{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+  background:radial-gradient(70% 45% at 50% 42%,#7a1418 0,#3a0a14 38%,#120614 70%,#05030a 100%);color:#ffe9c2;font:800 16px Nunito,sans-serif;transition:opacity .35s}
+#avvio img{width:min(40vw,160px);height:auto;filter:drop-shadow(0 10px 14px #000b);animation:avvioBatte 1.1s ease-in-out infinite}
+#avvio .rotella{width:34px;height:34px;border-radius:50%;border:4px solid #ffffff33;border-top-color:#ffc95a;animation:avvioGira .8s linear infinite}
+#avvio.via{opacity:0;pointer-events:none}
+@keyframes avvioBatte{50%{transform:scale(1.06)}}
+@keyframes avvioGira{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
+<div id="avvio" role="status" aria-label="Caricamento"><img src="logo-256.png" alt="" width="160" height="160"><div class="rotella"></div><div>Caricamento…</div></div>
+<script>setTimeout(function(){var a=document.getElementById("avvio");if(a)a.remove();},25000)</script>
 <div id="gioco">
 <div id="menu" class="strato">
   <div class="home" id="home">
     <div class="logo">
-      <img id="logoTappo" alt="" width="120" height="120">
+      <img id="logoTappo" src="logo-256.png" alt="" width="120" height="120">
       <h1>Tappi</h1>
       <p class="motto">Il mondiale dei tappi corona</p>
     </div>
@@ -215,7 +226,7 @@ h2{letter-spacing:.3px}
   <div id="turno"></div>
 </div>
 <div id="elastici" hidden></div>
-<div id="potenza" hidden><div></div></div>
+<div id="potenza" hidden><div></div><span>Forza 0%</span></div>
 <div id="aiuto" hidden></div>
 <div id="avviso" hidden></div>
 

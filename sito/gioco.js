@@ -47,8 +47,16 @@ const DUREZZA_STD = 3;
 const VARIANTI = (T.TIPI_TAPPO || S.TIPI_TAPPO).map((t) => ({ id: t.id, nome: t.nome, colore: t.colore }));
 const LIVELLI = (mB?.LIVELLI_BOT || S.LIVELLI_BOT).map((l) => ({ ...l, id: String(l.id) }));
 const STILI = (mB?.STILI_BOT || []).map((x) => ({ id: x.id, nome: x.nome, daLivello: x.daLivello ?? 1 }));
-const LIVELLO_STD = LIVELLI[Math.max(0, Math.floor(LIVELLI.length / 2) - 1)].id;
-const ALIAS_LIVELLI = { facile: '2', medio: '4', difficile: '6', campione: '10' };
+// Nel menu il bot ha 5 gradini (scelta della persona), il medio di partenza; ognuno usa un livello di bot.js.
+const GRADINI = [['1', 'Molto facile'], ['3', 'Facile'], ['5', 'Medio'], ['7', 'Difficile'], ['10', 'Campione']]
+  .filter(([id]) => LIVELLI.some((l) => l.id === id)).map(([id, nome]) => ({ id, nome }));
+if (GRADINI.length < 2) GRADINI.splice(0, GRADINI.length, ...LIVELLI.map((l) => ({ id: l.id, nome: `Livello ${l.id}` })));
+const LIVELLO_STD = GRADINI[Math.floor(GRADINI.length / 2)].id;
+const ALIAS_LIVELLI = { facile: '3', medio: '5', difficile: '7', campione: '10' };
+// un livello salvato da prima (1..10) va al gradino più vicino
+const gradinoVicino = (t) => { const n = Number(ALIAS_LIVELLI[t] ?? t); if (!Number.isFinite(n)) return LIVELLO_STD;
+  return GRADINI.reduce((m, g) => (Math.abs(+g.id - n) < Math.abs(+m.id - n) ? g : m)).id; };
+const nomeGradino = (t) => GRADINI.find((g) => g.id === t)?.nome || `livello ${t}`;
 
 // Set di tappi: oggi gli stati, in futuro altri (marchi, stati non riconosciuti...).
 // tappi.js può esportare SET_TAPPI = [{ id, nome, elementi: [{ id, nome }] }]; altrimenti uso STATI.
@@ -238,7 +246,7 @@ function disegnaSfida() {
   const pezzi = righe.map((r) => {
     const url = bandieraURL(r.set, r.elemento);
     const nome = (r.nome || '').trim() || elementoSet(r.set, r.elemento)?.nome || '';
-    const chi = r.tipo === 'umano' ? 'Persona' : `Bot livello ${r.tipo}`;
+    const chi = r.tipo === 'umano' ? 'Persona' : `Bot ${nomeGradino(r.tipo).toLowerCase()}`;
     return `<span class="g">${url ? `<img src="${url}" alt="">` : ''}<span><span class="nome">${esc(nome)}</span><span class="liv">${esc(chi)}</span></span></span>`;
   });
   $('sfidaVs').innerHTML = pezzi.join('<span class="contro">VS</span>');
@@ -254,7 +262,7 @@ function disegnaMenu() {
     if (!elementoSet(r.set, r.elemento)) r.elemento = SET.find((s) => s.id === r.set).elementi[0]?.id;
     if (!VARIANTI.some((v) => v.id === r.variante)) r.variante = VARIANTI[0].id;
     if (r.stile && !STILI.some((x) => x.id === r.stile && x.daLivello <= +r.tipo)) r.stile = '';
-    if (r.tipo !== 'umano' && !LIVELLI.some((l) => l.id === r.tipo)) r.tipo = LIVELLI.some((l) => l.id === ALIAS_LIVELLI[r.tipo]) ? ALIAS_LIVELLI[r.tipo] : LIVELLO_STD;
+    if (r.tipo !== 'umano' && r.tipo !== 'remoto' && !GRADINI.some((g) => g.id === r.tipo)) r.tipo = gradinoVicino(r.tipo);
   }
   const opt = (lista, sel) => lista.map((o) => `<option value="${esc(o.id)}"${o.id === sel ? ' selected' : ''}>${esc(o.nome)}</option>`).join('');
   // liste lunghe con codici "PAESE-..." (regioni europee): raggruppate per paese, in ordine alfabetico
@@ -283,7 +291,7 @@ function disegnaMenu() {
       <div class="g-testa">
         <span class="tappo" style="background:${url ? `center/contain no-repeat url(${url})` : '#ddd'};border-radius:50%"></span>
         <input data-k="nome" maxlength="16" aria-label="Nome giocatore ${i + 1}" placeholder="${esc(nomeEl || (r.tipo === 'umano' ? NOMI_DEFAULT[i] : 'Nome del bot'))}" value="${esc(r.nome)}">
-        <select data-k="tipo" aria-label="Chi gioca">${opt([{ id: 'umano', nome: 'Persona' }, ...LIVELLI.map((l) => ({ id: l.id, nome: `Bot liv. ${l.id}` }))], r.tipo)}</select>
+        <select data-k="tipo" aria-label="Chi gioca">${opt([{ id: 'umano', nome: 'Persona' }, ...GRADINI.map((g) => ({ id: g.id, nome: `🤖 ${g.nome}` }))], r.tipo)}</select>
       </div>
       <div class="g-campi">${campi}</div>
     </div>`;
@@ -555,7 +563,9 @@ function posizionaInMira() {
   pos.setXYZ(1, p.x + Math.sin(tiro.angolo) * lung, 0.002, p.z + Math.cos(tiro.angolo) * lung);
   pos.needsUpdate = true; mira.computeLineDistances();
   mira.visible = tiro.tensione > 0.02;
-  $('potenza').firstElementChild.style.width = `${Math.round(tiro.tensione * 100)}%`;
+  const forza = Math.round(tiro.tensione * 100);
+  $('potenza').firstElementChild.style.width = `${forza}%`;
+  if ($('potenza').lastElementChild) $('potenza').lastElementChild.textContent = `Forza ${forza}%`;
 }
 
 function lancia() {
@@ -1062,3 +1072,6 @@ if (!new URLSearchParams(location.search).has('stanza') && !new URLSearchParams(
     sblocca: () => tele.sblocca(),
   }).then(() => { vista('lancio'); if (P.fase === 'menu') { $('menu').hidden = false; mostraSetup(false); } });
 }
+
+// via la schermata di caricamento statica di index.html: da qui in poi si vede l'intro (o il menu)
+{ const av = document.getElementById('avvio'); if (av) { av.classList.add('via'); setTimeout(() => av.remove(), 400); } }
