@@ -563,9 +563,7 @@ function posizionaInMira() {
   pos.setXYZ(1, p.x + Math.sin(tiro.angolo) * lung, 0.002, p.z + Math.cos(tiro.angolo) * lung);
   pos.needsUpdate = true; mira.computeLineDistances();
   mira.visible = tiro.tensione > 0.02;
-  const forza = Math.round(tiro.tensione * 100);
-  $('potenza').firstElementChild.style.width = `${forza}%`;
-  if ($('potenza').lastElementChild) $('potenza').lastElementChild.textContent = `Forza ${forza}%`;
+  $('potenza').firstElementChild.style.height = `${Math.round(tiro.tensione * 100)}%`;
 }
 
 function lancia() {
