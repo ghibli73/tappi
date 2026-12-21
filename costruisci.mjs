@@ -86,6 +86,26 @@ if (fontLink) {
   html = html.replace(fontLink[0], '<link rel="stylesheet" href="./esterni/font/font.css">')
              .replace(/<link rel="preconnect"[^>]*fonts\.g[^>]*>\s*/g, '');
 }
+// aggiornamenti: chi ha già il gioco riceve la versione nuova appena è pubblicata
+const AGGIORNA = `<script>
+(function(){ if(!('serviceWorker' in navigator)) return;
+  var c=function(){ navigator.serviceWorker.getRegistration().then(function(r){ if(r) r.update(); }).catch(function(){}); };
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden) c(); });
+  setInterval(c, 15*60*1000);
+  var prima=!!navigator.serviceWorker.controller, fatto=false;
+  navigator.serviceWorker.addEventListener('controllerchange', function(){
+    if(!prima||fatto) return; fatto=true;
+    var m=document.getElementById('menu');
+    if(m && !m.hidden){ location.reload(); return; }
+    var b=document.createElement('button');
+    b.textContent='Nuova versione del gioco: tocca per aggiornare';
+    b.style.cssText='position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 8px);transform:translateX(-50%);z-index:99999;border:0;border-radius:999px;padding:10px 18px;font:800 15px Nunito,sans-serif;background:#ffd84a;color:#13202b;box-shadow:0 4px 14px #0006';
+    b.onclick=function(){ location.reload(); };
+    document.body.appendChild(b);
+  });
+})();
+</script>`;
+html = html.replace('</body>', AGGIORNA + '\n</body>');
 if (/cdn\.jsdelivr|fonts\.googleapis/.test(html)) console.warn('ATTENZIONE: index.html usa ancora un CDN');
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
 
