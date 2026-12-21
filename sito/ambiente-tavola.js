@@ -32,11 +32,11 @@ const GIUNTA_PROFONDITA = 0.001;
 /**
  * @returns {{ mappa, rilievo, ruvidita, nodi, zone, scanalature }}
  */
-export function generaTavola(PISTA, legno, seme = 7, { qualita = 'alta' } = {}) {
-  const bassa = qualita === 'bassa';
+export function generaTavola(PISTA, legno, seme = 7, { qualita = 'media' } = {}) {
+  const bassa = qualita === 'bassa', alta = qualita === 'alta';
   const zMin = PISTA.zInizio, zMax = PISTA.zMuro, L = zMax - zMin, larg = PISTA.larghezza;
   const H = bassa ? 2048 : 4096;                       // ≤ 4096: limite sicuro sui telefoni
-  const W = bassa ? 384 : 640;
+  const W = bassa ? 384 : alta ? 1024 : 640;
   const pxM = W / larg;                                // px per metro lungo x
   const pyM = H / L;                                   // px per metro lungo z
   // canvas y=0 → z = zMuro; canvas x=0 → x = +larg/2 (la geometria è ruotata di 180°)

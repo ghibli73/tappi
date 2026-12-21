@@ -155,6 +155,47 @@ export function configuraRenderer(renderer) {
   return renderer;
 }
 
+
+// ---------------------------------------------------------------------------
+// Qualità grafica
+// ---------------------------------------------------------------------------
+const LIVELLI = ['bassa', 'media', 'alta'];
+const DIM_OMBRA = { bassa: 1024, media: 2048, alta: 4096 };
+const PR_MAX = { bassa: 1, media: 2, alta: 2.75 };
+
+function applicaPixelRatio(renderer, q) {
+  if (!renderer || typeof devicePixelRatio === 'undefined') return;
+  const pr = Math.min(devicePixelRatio || 1, PR_MAX[q] ?? 2);
+  if (renderer.getPixelRatio() !== pr) {
+    renderer.setPixelRatio(pr);
+    const c = renderer.domElement;
+    if (c?.clientWidth && c?.clientHeight) renderer.setSize(c.clientWidth, c.clientHeight, false);
+  }
+}
+
+/** Livello consigliato per questo dispositivo: dalla GPU (WEBGL_debug_renderer_info), memoria e processori. */
+export function stimaQualita(renderer) {
+  let gpu = '';
+  try {
+    const gl = renderer?.getContext?.();
+    const ext = gl?.getExtension('WEBGL_debug_renderer_info');
+    gpu = String((ext && gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) || gl?.getParameter(gl.RENDERER) || '');
+  } catch (e) { /* niente informazioni */ }
+  let q = 'media';
+  const adreno = gpu.match(/Adreno[^0-9]*(\d{3})/i), mali = gpu.match(/Mali-G(\d+)/i);
+  if (/swiftshader|llvmpipe|software/i.test(gpu)) q = 'bassa';
+  else if (adreno) { const n = +adreno[1]; q = n >= 730 ? 'alta' : n >= 640 ? 'media' : 'bassa'; }
+  else if (/Immortalis/i.test(gpu)) q = 'alta';
+  else if (mali) { const n = +mali[1]; q = n >= 710 ? 'alta' : n >= 76 && n < 100 ? 'media' : n >= 600 ? 'media' : 'bassa'; }
+  else if (/PowerVR|Vivante|Tegra/i.test(gpu)) q = 'bassa';
+  else if (/Apple|NVIDIA|GeForce|Radeon|RTX|Iris Xe/i.test(gpu)) q = 'alta';
+  const mem = typeof navigator !== 'undefined' ? navigator.deviceMemory : undefined;
+  const cpu = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency : undefined;
+  if (mem && mem <= 3) q = 'bassa';
+  else if ((mem && mem <= 4) || (cpu && cpu <= 4)) q = q === 'alta' ? 'media' : q;
+  return q;
+}
+
 // ---------------------------------------------------------------------------
 // creaAmbiente
 // ---------------------------------------------------------------------------
@@ -172,14 +213,14 @@ export function configuraRenderer(renderer) {
  * @param {string}  [opzioni.vista='lancio']    vista iniziale della camera
  * @param {string}  [opzioni.legno='acero']     id del legno della tavola (vedi LEGNI)
  * @param {boolean|string} [opzioni.arena=true] ambientazione: 'spiaggia' (= true), 'stadio', 'piazza', 'montagna'; false = sala scura
- * @param {string}  [opzioni.qualita='alta']    'bassa' per telefoni lenti: meno pubblico, ombre più leggere
+ * @param {string}  [opzioni.qualita='media']   'bassa' (leggera), 'media' (normale), 'alta' (telefoni potenti), 'auto' (decide l'ambiente)
  */
 export function creaAmbiente(scene, opzioni = {}) {
   const {
     lunghezza = PISTA.lunghezza, larghezza = PISTA.larghezza,
     camera = null, renderer = null,
     ombre = true, decorazioni = true, vista = 'lancio', legno = 'acero',
-    arena = true, qualita = 'alta',
+    arena = true, qualita = 'media',
   } = opzioni;
   // dimensioni effettive di questa pista (ombreggiano le costanti predefinite)
   const PISTA_ = { ...PISTA, lunghezza, larghezza, zMuro: lunghezza };
@@ -187,7 +228,10 @@ export function creaAmbiente(scene, opzioni = {}) {
   return costruisci(scene, PISTA_, ELASTICO_, { camera, renderer, ombre, decorazioni, vista, legno, arena, qualita });
 }
 
-function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazioni, vista, legno, arena, qualita }) {
+function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazioni, vista, legno, arena, qualita: qualitaVoluta }) {
+  if (!LIVELLI.includes(qualitaVoluta) && qualitaVoluta !== 'auto') qualitaVoluta = 'media';
+  let qualita = qualitaVoluta === 'auto' ? stimaQualita(renderer) : qualitaVoluta;
+  applicaPixelRatio(renderer, qualita);
   const VISTE = calcolaViste(PISTA);
   const sfondoPrecedente = scene.background;
   const nebbiaPrecedente = scene.fog;
@@ -217,7 +261,7 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
   sole.position.set(1.2, 4.0, PISTA.zMuro * 0.2);
   sole.target.position.set(0, 0, PISTA.zMuro * 0.45);
   sole.castShadow = ombre;
-  sole.shadow.mapSize.setScalar(qualita === 'bassa' ? 1024 : 2048);
+  sole.shadow.mapSize.setScalar(DIM_OMBRA[qualita]);
   const sc = sole.shadow.camera;
   const mezzaL = (PISTA.zMuro - PISTA.zInizio) / 2 + 0.8;
   sc.left = -1.2; sc.right = 1.2; sc.top = mezzaL; sc.bottom = -mezzaL; sc.near = 0.5; sc.far = 10;
@@ -895,9 +939,11 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
 
   // --- legno della tavola ---------------------------------------------------
   /** Cambia il legno della tavola (id da LEGNI). `seme` cambia la disposizione di venature e nodi. */
+  let semeLegno = 7;
   function impostaLegno(id, seme = 7) {
     legnoAttuale = legnoDaId(id);
     const vecchia = tavola;
+    semeLegno = seme;
     tavola = generaTavola(PISTA, legnoAttuale, seme, { qualita });
     preparaTex(tavola.mappa); preparaTex(tavola.rilievo);
     piano.material.map = tavola.mappa;
@@ -1049,6 +1095,7 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
   // --- ciclo ----------------------------------------------------------------
   /** Da chiamare a ogni frame: anima l'elastico e, se gestita, la camera. */
   function aggiorna(dt) {
+    controllaFps(dt);
     dt = Math.min(dt, 0.1);
     aggiornaElastico(dt);
     scintille?.aggiorna(dt);
@@ -1063,7 +1110,57 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
   }
 
   // --- effetti finali (antialiasing, bagliore, vignettatura) ------------------
-  const effetti = renderer && camera ? creaEffetti(renderer, scene, camera, { qualita }) : null;
+  let effetti = renderer && camera ? creaEffetti(renderer, scene, camera, { qualita }) : null;
+
+  // --- qualità grafica: cambio al volo e scelta automatica -----------------------
+  let suQualita = null;
+  const misura = { t: 0, n: 0, somma: 0, avvio: 0 };
+  /**
+   * Cambia la qualità grafica senza ricaricare: 'bassa' | 'media' | 'alta' | 'auto'.
+   * Ricostruisce effetti, tavola, ombre e arena (fra una partita e l'altra). Promise con il livello effettivo.
+   */
+  function impostaQualita(q) {
+    if (!LIVELLI.includes(q) && q !== 'auto') return Promise.reject(new Error(`Qualità sconosciuta: ${q}. Valori: auto, ${LIVELLI.join(', ')}`));
+    qualitaVoluta = q;
+    misura.avvio = 0; misura.n = 0; misura.somma = 0;
+    return applicaLivello(q === 'auto' ? stimaQualita(renderer) : q);
+  }
+  function applicaLivello(nuova) {
+    if (nuova === qualita) { applicaPixelRatio(renderer, qualita); return Promise.resolve(qualita); }
+    return new Promise((risolvi) => requestAnimationFrame(() => {
+      qualita = nuova;
+      applicaPixelRatio(renderer, qualita);
+      if (renderer) renderer.shadowMap.type = qualita === 'bassa' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+      sole.shadow.mapSize.setScalar(DIM_OMBRA[qualita]);
+      sole.shadow.map?.dispose(); sole.shadow.map = null;
+      effetti?.distruggi();
+      effetti = renderer && camera ? creaEffetti(renderer, scene, camera, { qualita }) : null;
+      impostaLegno(legnoAttuale.id, semeLegno);
+      if (ar) {
+        prem?.togli();
+        ar.distruggi();
+        ar = creaArena(radice, PISTA, { renderer, yPavimento: yTavolo - 0.83, qualita, tema: temaId, tabellone: tabelloneUnico });
+        if (!hdriRT && ar.ambienteMappa) scene.environment = ar.ambienteMappa;
+      }
+      risolvi(qualita);
+    }));
+  }
+  // in 'auto': se per 4 s il telefono sta sotto i 38 fps, scende di un livello (mai durante intro e premiazione)
+  function controllaFps(dtVero) {
+    if (qualitaVoluta !== 'auto' || qualita === 'bassa' || introAtt || prem?.attiva) return;
+    if (document.hidden || dtVero > 0.5) return;
+    misura.avvio += dtVero;
+    if (misura.avvio < 3) return;
+    misura.somma += dtVero; misura.n++;
+    if (misura.somma < 4) return;
+    const fps = misura.n / misura.somma;
+    misura.somma = 0; misura.n = 0;
+    if (fps < 38) {
+      const giu = qualita === 'alta' ? 'media' : 'bassa';
+      misura.avvio = 0;
+      applicaLivello(giu).then((q) => { try { suQualita?.(q); } catch (e) { console.warn(e); } });
+    }
+  }
   /** Disegna il fotogramma con gli effetti (usalo al posto di renderer.render(scene, camera)). */
   function render() {
     if (effetti) effetti.render();
@@ -1113,7 +1210,14 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
     },
     distanzaDalMuro, formattaDistanza, mostraMisura, segnaPosizione, pulisciSegni,
     puntoSuPista, dentroPista,
-    render, effetti, ombraSotto, festeggia, intro, premiazione,
+    render, ombraSotto, festeggia, intro, premiazione,
+    get effetti() { return effetti; },
+    /** Qualità scelta ('auto', 'bassa', 'media', 'alta') e quella in uso. */
+    get qualita() { return qualitaVoluta; },
+    get qualitaEffettiva() { return qualita; },
+    impostaQualita,
+    /** Chiamata quando 'auto' abbassa la qualità da solo: (livello) => {}. */
+    set suQualita(f) { suQualita = f; },
     get pubblico() { return ar?.pubblico ?? null; },
     tabellone: tabelloneUnico,
     /** Ambientazioni disponibili: [{ id, nome, icona }]. */

@@ -8,6 +8,11 @@ import * as spett from './gioco-spettacolo.js';
 import * as tele from './gioco-telecronaca.js';
 import { avviaIntro } from './gioco-intro.js';
 import * as inni from './gioco-inni.js';
+import * as V from './gioco-vibra.js';
+import * as SF from './gioco-sfida.js';
+import * as TU from './gioco-tutorial.js';
+import { creaMoviola } from './gioco-moviola.js';
+import { creaCarriera } from './gioco-carriera.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -100,14 +105,17 @@ let amb;
 // arena (sfondo del campo): scelta nel menu, 'caso' = una a caso a ogni partita
 const CHIAVE_ARENA = 'tappi-arena';
 let sceltaArena = (() => { try { return localStorage.getItem(CHIAVE_ARENA) || 'caso'; } catch { return 'caso'; } })();
-try { amb = A.creaAmbiente(scene, { lunghezza: 3, larghezza: 0.6, camera, renderer, arena: sceltaArena }); }
+// qualità grafica (menu Impostazioni): 'auto' | 'bassa' | 'media' | 'alta', la applica l'ambiente
+const CHIAVE_GRAFICA = 'tappi-grafica';
+let sceltaGrafica = (() => { try { return localStorage.getItem(CHIAVE_GRAFICA) || 'auto'; } catch { return 'auto'; } })();
+try { amb = A.creaAmbiente(scene, { lunghezza: 3, larghezza: 0.6, camera, renderer, arena: sceltaArena, qualita: sceltaGrafica }); }
 catch (e) { console.error('creaAmbiente ha dato errore, uso il segnaposto', e); amb = S.creaAmbiente(scene, {}); }
 
 // Spettacolo stile flipper (gioco-spettacolo.js): eventi del tiro al tabellone, alla scena, ai suoni e al display
 const schermo = spett.creaSchermo(document.getElementById('gioco') || document.body);
 const regia = spett.creaRegia({
   // false = niente tabellone da flipper: allora la scritta va sullo schermo
-  tabellone: (e) => { P.ultimoEvento = e; if (!amb.tabellone?.evento) return false; amb.tabellone.evento(e); },
+  tabellone: (e) => { P.ultimoEvento = e; if (e?.grande) V.festa(e.tipo); if (!amb.tabellone?.evento) return false; amb.tabellone.evento(e); },
   festeggia: (e) => amb.festeggia?.(e),
   suono: (tipo, k) => suoni.spettacolo?.(tipo, k),
   cue: (nome, info, tipo) => suoni.cue?.(nome, info, tipo),
@@ -137,8 +145,9 @@ function preparaTavola() {
   if (!LEGNI.length) return;
   // in rete la tavola (legno e seme) la decide chi ha creato la stanza: uguale sui due telefoni
   const fissa = P.rete?.config?.tavola;
+  const liberi = LEGNI.filter((l) => libero('legno', l.id));
   const id = fissa?.legno && LEGNI.some((l) => l.id === fissa.legno) ? fissa.legno
-    : LEGNI.some((l) => l.id === sceltaLegno) ? sceltaLegno : LEGNI[Math.floor(Math.random() * LEGNI.length)].id;
+    : liberi.some((l) => l.id === sceltaLegno) ? sceltaLegno : (liberi.length ? liberi : LEGNI)[Math.floor(Math.random() * (liberi.length || LEGNI.length))].id;
   try { amb.impostaLegno?.(id, fissa?.seme ?? 1 + Math.floor(Math.random() * 9999)); } catch (e) { console.error(e); }
   tavola.legno = id; tavola.nodi = amb.nodi || [];
   const irr = amb.irregolarita;
@@ -148,7 +157,10 @@ function preparaTavola() {
   scegliArena();
 }
 const arenaValida = (id) => !!amb.arene?.some((a) => a.id === id);
-const arenaACaso = () => { const l = amb.arene || []; return l.length ? l[Math.floor(Math.random() * l.length)].id : 'spiaggia'; };
+const arenaACaso = () => { const tutte = amb.arene || [], l = tutte.filter((a) => libero('arena', a.id)); const x = l.length ? l : tutte; return x.length ? x[Math.floor(Math.random() * x.length)].id : 'spiaggia'; };
+// carriera: campi, tavole e tappi si sbloccano con le stelle (gioco-carriera.js); prima che esista è tutto libero
+let carriera = null;
+const libero = (tipo, id) => !carriera || carriera.sbloccato(tipo, id);
 // Arena della partita: in rete la decide chi ha creato la stanza; nei tornei la finale si gioca allo stadio
 // e i tornei delle regioni italiane in piazza; altrimenti quella scelta nel menu (o una a caso).
 function scegliArena() {
@@ -161,7 +173,7 @@ function scegliArena() {
     if (finale && arenaValida('stadio')) id = 'stadio';
     else if ((c.giocatori || []).every((g) => g.set === 'regioniItaliane') && arenaValida('piazza')) id = 'piazza';
   }
-  if (!arenaValida(id)) id = arenaValida(sceltaArena) ? sceltaArena : arenaACaso();
+  if (!arenaValida(id)) id = arenaValida(sceltaArena) && libero('arena', sceltaArena) ? sceltaArena : arenaACaso();
   if (id !== amb.arena) Promise.resolve(amb.impostaArena(id)).catch((e) => console.error(e));
 }
 
@@ -260,11 +272,11 @@ function disegnaMenu() {
   for (const r of righe) {
     if (!SET.some((s) => s.id === r.set)) r.set = SET[0].id;
     if (!elementoSet(r.set, r.elemento)) r.elemento = SET.find((s) => s.id === r.set).elementi[0]?.id;
-    if (!VARIANTI.some((v) => v.id === r.variante)) r.variante = VARIANTI[0].id;
+    if (!VARIANTI.some((v) => v.id === r.variante) || !libero('tappo', r.variante)) r.variante = VARIANTI[0].id;
     if (r.stile && !STILI.some((x) => x.id === r.stile && x.daLivello <= +r.tipo)) r.stile = '';
     if (r.tipo !== 'umano' && r.tipo !== 'remoto' && !GRADINI.some((g) => g.id === r.tipo)) r.tipo = gradinoVicino(r.tipo);
   }
-  const opt = (lista, sel) => lista.map((o) => `<option value="${esc(o.id)}"${o.id === sel ? ' selected' : ''}>${esc(o.nome)}</option>`).join('');
+  const opt = (lista, sel) => lista.map((o) => `<option value="${esc(o.id)}"${o.id === sel ? ' selected' : ''}${o.disabled ? ' disabled' : ''}>${esc(o.nome)}</option>`).join('');
   // liste lunghe con codici "PAESE-..." (regioni europee): raggruppate per paese, in ordine alfabetico
   const optElementi = (lista, sel) => {
     const conPaese = (o) => /^[A-Z]{2}-/.test(o.id);
@@ -284,7 +296,7 @@ function disegnaMenu() {
       SET.length > 1 ? `<select data-k="set" aria-label="Set di tappi">${opt(SET, r.set)}</select>` : '',
       `<select data-k="elemento" aria-label="${esc(set.nome)}"${SET.length > 1 ? '' : ' class="tutta"'}>${optElementi(set.elementi, r.elemento)}</select>`,
       r.tipo !== 'umano' && STILI.length ? `<select data-k="stile" class="tutta" aria-label="Stile del bot">${opt([{ id: '', nome: 'Stile a caso' }, ...STILI.filter((x) => x.daLivello <= +r.tipo).map((x) => ({ id: x.id, nome: 'Stile: ' + x.nome }))], r.stile || '')}</select>` : '',
-      VARIANTI.length > 1 ? `<select data-k="variante" class="tutta" aria-label="Tipo di tappo">${opt(VARIANTI, r.variante)}</select>` : '',
+      VARIANTI.length > 1 ? `<select data-k="variante" class="tutta" aria-label="Tipo di tappo">${opt(VARIANTI.map((v) => (libero('tappo', v.id) ? v : { ...v, nome: `🔒 ${v.nome} · ${carriera.costo('tappo', v.id)} ⭐`, disabled: true })), r.variante)}</select>` : '',
     ].join('');
     return `<div class="giocatore" data-i="${i}">
       <div class="num">Giocatore ${i + 1}</div>
@@ -312,13 +324,27 @@ $('giocatori').addEventListener('input', (e) => {
   righe[+e.target.closest('.giocatore').dataset.i].nome = e.target.value;
   try { localStorage.setItem(CHIAVE_MENU, JSON.stringify(righe)); } catch {}
 });
-if (LEGNI.length) {
+carriera = creaCarriera({ arene: amb.arene || [], legni: LEGNI, varianti: VARIANTI });
+// opzioni di tavola e campo: quelle non ancora sbloccate in carriera si vedono col lucchetto e il costo in stelle
+const opzioneSblocco = (tipo, x, sel) => {
+  const ok = libero(tipo, x.id);
+  return `<option value="${esc(x.id)}"${x.id === sel && ok ? ' selected' : ''}${ok ? '' : ' disabled'}>${ok ? esc(x.nome) : `🔒 ${esc(x.nome)} · ${carriera.costo(tipo, x.id)} ⭐`}</option>`;
+};
+function disegnaScelteCampo() {
+  if (!LEGNI.length) return;
   $('campoLegno').hidden = false;
-  $('legno').innerHTML = [{ id: 'caso', nome: 'A caso a ogni partita' }, ...LEGNI].map((l) => `<option value="${esc(l.id)}"${l.id === sceltaLegno ? ' selected' : ''}>${esc(l.nome)}</option>`).join('');
-  $('legno').onchange = (e) => { sceltaLegno = e.target.value; try { localStorage.setItem(CHIAVE_LEGNO, sceltaLegno); } catch {} };
+  if (sceltaLegno !== 'caso' && !libero('legno', sceltaLegno)) sceltaLegno = 'caso';
+  $('legno').innerHTML = `<option value="caso"${sceltaLegno === 'caso' ? ' selected' : ''}>A caso a ogni partita</option>` + LEGNI.map((l) => opzioneSblocco('legno', l, sceltaLegno)).join('');
   if (amb.arene?.length > 1) {
     $('campoArena').hidden = false;
-    $('arena').innerHTML = [{ id: 'caso', nome: 'A caso a ogni partita' }, ...amb.arene].map((a) => `<option value="${esc(a.id)}"${a.id === sceltaArena ? ' selected' : ''}>${esc(a.nome)}</option>`).join('');
+    if (sceltaArena !== 'caso' && !libero('arena', sceltaArena)) sceltaArena = 'caso';
+    $('arena').innerHTML = `<option value="caso"${sceltaArena === 'caso' ? ' selected' : ''}>A caso a ogni partita</option>` + amb.arene.map((a) => opzioneSblocco('arena', a, sceltaArena)).join('');
+  }
+}
+if (LEGNI.length) {
+  disegnaScelteCampo();
+  $('legno').onchange = (e) => { sceltaLegno = e.target.value; try { localStorage.setItem(CHIAVE_LEGNO, sceltaLegno); } catch {} };
+  if (amb.arene?.length > 1) {
     $('arena').onchange = (e) => {
       sceltaArena = e.target.value; try { localStorage.setItem(CHIAVE_ARENA, sceltaArena); } catch {}
       if (arenaValida(sceltaArena) && sceltaArena !== amb.arena) Promise.resolve(amb.impostaArena(sceltaArena)).catch(() => {}); // anteprima dietro al menu
@@ -416,7 +442,9 @@ function nuovaMano(partecipanti, tappiAtesta) {
   for (const g of P.giocatori) { g.rimasti = partecipanti.includes(g) ? tappiAtesta : 0; g.ultimoTiro = 0; }
   P.tiriFatti = 0; P.tiriTotali = partecipanti.length * tappiAtesta;
   P.corrente = null;
+  moviola.azzera();
   aggiornaHud();
+  if (P.tutorial || P.sfida) { P.ultimoDiTurno = null; setTimeout(prossimoTurno, 900); return; }
   avviso(P.manche === 1 ? `Si gioca a ${OBIETTIVO} punti. ${tappiAtesta} tappi a testa, lancia chi è dietro` : `Mano ${P.manche}`, 2000);
   if (P.manche === 1) parla({ tipo: 'inizio', sottotitolo: partecipanti.map((g) => g.nome).join(' contro '), punti: OBIETTIVO });
   else parla({ tipo: 'mano', punti: P.manche });
@@ -491,6 +519,7 @@ function prossimoTurno() {
   P.fase = 'mira';
   vista('lancio');
   aggiornaHud();
+  if (P.tutorial && g.tipo === 'umano') tutorialPrimaDelTiro(P.tiriFatti);
   if (g.tipo === 'bot') turnoBot(g, t);
 }
 
@@ -573,6 +602,9 @@ function lancia() {
   if (P.rete && !g.remoto) { try { P.rete.partita.inviaTiro({ tensione: P.tiro.tensione, angolo: P.tiro.angolo, durezza: g.durezza, x: P.tiro.x }); } catch (e) { console.error(e); } }
   const r = fis.lancia(t.id, { tensione: P.tiro.tensione, angolo: P.tiro.angolo, durezza: g.durezza, x: P.tiro.x });
   suoni.schiocco(r?.intensita ?? P.tiro.tensione);
+  if (g.tipo === 'umano' && !g.remoto) V.scatto(r?.intensita ?? P.tiro.tensione);
+  moviola.inizia(t.id, { nome: g.nome });
+  if (P.tutorial || P.sfida) tutorial.chiudi();
   t.tiro = { ...P.tiro, durezza: g.durezza };
   t.lanciato = true;
   g.usati.add(g.durezza);
@@ -647,14 +679,18 @@ function fineLancioDopo() {
   // con un evento grande parla il tabellone: niente riquadro in mezzo allo schermo
   if (!(amb.tabellone?.evento && eventiTiro.some((e) => e.grande))) avviso(`${t.g.nome}: ${d == null ? 'fuori!' : fmt(d)}${punto ? `\n${punto}` : ''}`, 1700);
   ultimoTiro = { nome: t.g.nome, stato: t.g.elemento, distanza: d, testo: fmt(d) };
+  moviola.fine(eventiTiro, { nome: t.g.nome, attivo: t.id });
   P.fase = 'attesa';
   vista('alto');
   regia.accoda(eventiTiro); // gli eventi grandi portano la camera sul tabellone
   aggiornaHud();
+  if (P.tutorial) { setTimeout(() => regia.dopoGrandi(() => tutorialDopoTiro(P.tiriFatti, d)), 1500); return; }
   setTimeout(() => regia.dopoGrandi(prossimoTurno), 2000);
 }
 
 function fineMano() {
+  if (P.tutorial) { fineTutorial(); return; }
+  if (P.sfida) { fineSfida(); return; }
   P.fase = 'fineManche'; P.corrente = null;
   const r = calcolaPunti();
   for (const g of P.partecipanti) { g.puntiMano = r.per[g.id] ?? 0; g.punti += g.puntiMano; }
@@ -696,6 +732,7 @@ function fineMano() {
   $('fmTitolo').textContent = `Mano ${P.manche}: ${mano}`;
   $('fmCorpo').innerHTML = [...P.giocatori].sort((a, b) => b.punti - a.punti).map((g) => `<tr><td>${riga(g)}</td><td class="n">+${g.puntiMano}</td><td class="n">${g.punti} / ${OBIETTIVO}</td></tr>`).join('');
   $('continua').textContent = P.esito.vincitore ? 'Vedi il risultato' : 'Prossima mano';
+  $('fmMoviola').hidden = !moviola.migliore;
   aggiornaHud();
   // la tabella della mano arriva dopo le animazioni grandi del tabellone (vittoria, jackpot, cappotto)
   setTimeout(() => regia.dopoGrandi(() => { if (P.fase === 'fineManche') $('fineManche').hidden = false; }), 1200);
@@ -817,6 +854,7 @@ $('apriCampionati').onclick = async () => {
     premiazione: async (podio) => {
       const menu = !$('menu').hidden;
       $('menu').hidden = true;
+      try { premiaTorneo(podio); } catch (e) { console.error(e); }
       try { await cerimoniaPodio(podio); } finally {
         try { amb.premiazione?.togli?.(); } catch {}
         vista('lancio');
@@ -827,6 +865,8 @@ $('apriCampionati').onclick = async () => {
 };
 
 function tornaAlMenu() {
+  if (P.fase === 'moviola') chiudiMoviola(true);
+  P.tutorial = null; P.sfida = null; tutorial.chiudi();
   P.fase = 'menu';
   regia.svuota();
   tele.zitto();
@@ -834,7 +874,7 @@ function tornaAlMenu() {
   try { cl?.partitaInCorso && cl.annullaPartita?.(); } catch {}
   pulisciPista();
   for (const s of ['hud', 'potenza', 'aiuto', 'fineManche', 'finePartita', 'avviso']) $(s).hidden = true;
-  $('menu').hidden = false; mostraSetup(false); etichetteMenu();
+  $('menu').hidden = false; mostraSetup(false); etichetteMenu(); etichetteNovita(); disegnaScelteCampo();
   vista('lancio');
 }
 $('gioca').onclick = () => iniziaPartita();
@@ -897,6 +937,228 @@ modRete.then((m) => {
 $('inDue').onclick = () => apriInDue();
 $('classificaFine').onclick = () => reg.mostra();
 
+// ---------------------------------------------------------------- moviola (gioco-moviola.js)
+// 🎬 nell'HUD rivede l'ultimo tiro al rallentatore; a fine mano si rivede il più spettacolare. "Condividi video"
+// registra la stessa moviola dal canvas e la passa alla condivisione del telefono (o la scarica).
+const moviola = creaMoviola();
+const tutorial = TU.creaTutorial($('gioco') || document.body);
+let mvStato = null;
+function meshPerId(id) { return P.tappi.find((t) => t.id === id)?.mesh; }
+async function apriMoviola(clip) {
+  if (!clip || P.fase === 'moviola') return;
+  const nelClip = new Set(clip.fotogrammi[0].s.map((r) => r[0]));
+  mvStato = { fase: P.fase, clip, nascosti: [], fineManche: !$('fineManche').hidden };
+  P.fase = 'moviola';
+  mira.visible = false;
+  for (const t of P.tappi) if (!nelClip.has(t.id) && t.mesh.visible) { t.mesh.visible = false; mvStato.nascosti.push(t); }
+  for (const s of ['fineManche', 'potenza', 'aiuto', 'elastici']) $(s).hidden = true;
+  $('turno').style.visibility = 'hidden'; $('hud').hidden = true;
+  $('moviolaUI').hidden = false; $('mvStato').textContent = clip.info?.nome ? `Tiro di ${clip.info.nome}` : '';
+  tele.zitto();
+  await riproduciMoviola();
+}
+async function riproduciMoviola() {
+  const m = meshPerId(mvStato?.clip.attivo);
+  vista('lancio'); if (m) segui(m);
+  await moviola.riproduci(mvStato.clip, { mesh: meshPerId });
+  if (P.fase === 'moviola') vista('alto');
+}
+function chiudiMoviola(subito = false) {
+  if (!mvStato) return;
+  moviola.ferma();
+  const st = mvStato; mvStato = null;
+  $('moviolaUI').hidden = true; $('turno').style.visibility = ''; if (P.fase === 'moviola' && st.fase !== 'menu') $('hud').hidden = false;
+  for (const t of st.nascosti) t.mesh.visible = true;
+  // i tappi tornano dove li ha lasciati la fisica
+  for (const t of P.tappi) {
+    if (t === P.attivo && st.fase === 'mira') continue;
+    const x = fis.stato(t.id); if (!x) continue;
+    t.mesh.visible = !t.fuori && t.lanciato !== false || t === P.attivo;
+    t.mesh.position.set(x.x, x.y ?? 0, x.z); t.mesh.rotation.set(x.rotX ?? 0, x.rotY ?? 0, x.rotZ ?? 0);
+  }
+  P.fase = st.fase;
+  if (subito) return;
+  if (st.fase === 'mira') { posizionaInMira(); vista('lancio'); }
+  else vista('alto');
+  if (st.fineManche) $('fineManche').hidden = false;
+  aggiornaHud();
+}
+$('moviola').onclick = () => apriMoviola(moviola.ultima);
+$('fmMoviola').onclick = () => apriMoviola(moviola.migliore);
+$('mvChiudi').onclick = () => chiudiMoviola();
+$('mvRivedi').onclick = () => { if (mvStato && !moviola.inRiproduzione) riproduciMoviola(); };
+$('mvVideo').onclick = async () => {
+  if (!mvStato || $('mvVideo').disabled) return;
+  $('mvVideo').disabled = true; $('mvStato').textContent = '🔴 Registro il video…';
+  try {
+    moviola.ferma();
+    const m = meshPerId(mvStato.clip.attivo); vista('lancio'); if (m) segui(m);
+    const v = await moviola.video(renderer.domElement, mvStato.clip, { mesh: meshPerId });
+    if (!v) { $('mvStato').textContent = 'Su questo telefono non si può registrare il video'; return; }
+    const SV = await import('./gioco-salvataggi.js');
+    const r = await SV.salvaFile(v.blob, `tappi-moviola-${Date.now()}.${v.estensione}`);
+    $('mvStato').textContent = r === 'scaricato' ? 'Video salvato nei download' : r === 'annullato' ? '' : r === 'no' ? 'Non sono riuscito a salvare il video' : 'Video pronto';
+  } catch (e) { console.error(e); $('mvStato').textContent = 'Non sono riuscito a fare il video'; }
+  finally { $('mvVideo').disabled = false; if (P.fase === 'moviola') vista('alto'); }
+};
+
+// ---------------------------------------------------------------- tutorial al primo avvio (gioco-tutorial.js)
+// Tre lanci guidati da soli in pista: il gesto e la barra della forza, gli elastici, il muro di gomma.
+// Fra un tiro e l'altro una scheda spiega le fasce dei punti e i tappi che restano in pista.
+const ioPrimo = () => righe.find((r) => r.tipo === 'umano') || { set: 'stati', elemento: 'IT', variante: VARIANTI[0].id };
+function partitaSpeciale(lista, tiri, opz = {}) {
+  P.torneo = null; P.rete = null;
+  P.giocatori = creaGiocatori(lista);
+  preparaTavola();
+  regia.svuota();
+  P.fase = 'inizio'; ultimoTiro = null; P.manche = 0; P.extra = false; P.corrente = null; P.esito = null;
+  for (const g of P.giocatori) g.puntiMano = 0;
+  P.primo = P.giocatori[0]; P.id = opz.id || 'speciale';
+  for (const s of ['menu', 'finePartita', 'fineManche']) $(s).hidden = true;
+  $('hud').hidden = false;
+  nuovaMano(P.giocatori, tiri);
+}
+function avviaTutorial() {
+  const io = ioPrimo();
+  P.tutorial = { passo: 0 }; P.sfida = null;
+  partitaSpeciale([{ nome: '', tipo: 'umano', set: io.set, elemento: io.elemento, variante: io.variante }], 3, { id: 'tutorial' });
+}
+const salta = { id: 'salta', testo: 'Salta il tutorial', sec: true };
+async function sceltaTutorial(p) {
+  const r = await p;
+  if (r === 'salta') { TU.segnaFatto(); tornaAlMenu(); }
+  return r;
+}
+function tutorialPrimaDelTiro(n) {
+  const schede = [
+    { passo: 'Tutorial · 1 di 3', titolo: 'Tendi e lancia', gesto: true,
+      testo: '<p>Appoggia il dito, <b>trascina verso il basso</b> per tendere l\'elastico e <b>di lato</b> per mirare. La barra a destra si riempie con la forza.</p><p><b>Lascia</b> per lanciare: prova a fermarti vicino al muro in fondo.</p>' },
+    { passo: 'Tutorial · 2 di 3', titolo: 'Gli elastici', evidenzia: ['#elastici'],
+      testo: '<p>Ci sono <b>5 elastici</b>: 1 è morbido, 5 durissimo. Più è duro, più spinge, ma è meno preciso.</p><p>Ogni tiro si fa con un elastico diverso. Sceglilo qui sotto, poi lancia.</p>' },
+    { passo: 'Tutorial · 3 di 3', titolo: 'Il muro di gomma',
+      testo: '<p>In fondo c\'è un <b>muro di gomma</b>: se tiri troppo forte il tappo rimbalza indietro e perdi punti.</p><p>Prova un tiro forte e guarda cosa succede!</p>' },
+  ];
+  const sc = schede[n]; if (!sc) return;
+  sceltaTutorial(tutorial.mostra({ ...sc, pulsanti: [salta] }));
+}
+async function tutorialDopoTiro(n, d) {
+  if (!P.tutorial) return;
+  const punti = puntiTappo(d);
+  const schede = [
+    { titolo: 'Le fasce dei punti', testo: `<p>Il tuo tappo è ${d == null ? '<b>fuori</b>' : `a <b>${fmt(d)}</b> dal muro`}: ${punti ? `vale <b>${punti} ${punti === 1 ? 'punto' : 'punti'}</b>` : 'non vale punti'}.</p>
+      <p>Le fasce dipinte sul legno valgono a fine mano: entro <b>50 cm</b> 1 punto, entro <b>20 cm</b> 2, entro <b>5 cm</b> 3.</p>` },
+    { titolo: 'I tappi restano in pista', testo: '<p>I tappi non si tolgono fino a fine mano, come a bocce: puoi <b>colpire</b> quelli degli avversari per spostarli o bocciarli, oppure <b>coprire</b> i tuoi.</p>' },
+  ];
+  const sc = schede[n - 1];
+  if (sc) { const r = await sceltaTutorial(tutorial.mostra({ ...sc, posizione: 'centro', pulsanti: [{ id: 'ok', testo: 'Avanti' }, salta] })); if (r !== 'ok') return; }
+  if (P.tutorial) prossimoTurno();
+}
+async function fineTutorial() {
+  P.fase = 'fineManche'; P.corrente = null; aggiornaHud();
+  TU.segnaFatto();
+  const r = await tutorial.mostra({ posizione: 'centro', titolo: 'Pronto per la partita!',
+    testo: '<p>In partita <b>lancia sempre chi è dietro</b>, e la mano finisce quando tutti hanno tirato i loro 5 tappi. Vince chi arriva per primo a <b>11 punti</b>.</p><p>Dopo un tiro puoi rivederlo al rallentatore con 🎬, e salvare il video.</p>',
+    pulsanti: [{ id: 'gioca', testo: 'Gioca una partita' }, { id: 'menu', testo: 'Menu', sec: true }] });
+  tornaAlMenu();
+  if (r === 'gioca') iniziaPartita();
+}
+$('rifaiTutorial').onclick = () => { $('regole').hidden = true; avviaTutorial(); };
+$('tutorialImp').onclick = () => { $('impostazioni').hidden = true; avviaTutorial(); };
+
+// ---------------------------------------------------------------- sfida del giorno (gioco-sfida.js)
+// Una posizione al giorno uguale per tutti: tappi avversari già in pista, 1 o 2 tiri e un obiettivo.
+function posaTappo(g, d, x) {
+  const obj = creaTappoPer(g);
+  const id = `posato-${g.id}-${P.tappi.length}`;
+  const t = { id, g, obj, mesh: obj.mesh, raggio: obj.raggio, lanciato: true, fuori: false, posato: true };
+  scene.add(t.mesh);
+  try { t.ombra = amb.ombraSotto?.(t.mesh, { raggio: t.raggio }); } catch {}
+  const z = zMuro - d - obj.raggio;
+  fis.posa(id, { raggio: obj.raggio, altezza: obj.altezza, massa: obj.massa, attrito: obj.attrito, restituzione: obj.restituzione, giocatore: g.id, x, z });
+  t.mesh.position.set(x, 0, z);
+  P.tappi.push(t);
+}
+async function avviaSfida() {
+  const io = ioPrimo();
+  const sf = SF.sfidaDi(SF.oggi(), io.set === 'stati' ? io.elemento : '');
+  P.tutorial = null; P.sfida = sf;
+  partitaSpeciale([
+    { nome: '', tipo: 'umano', set: io.set, elemento: io.elemento, variante: io.variante },
+    { nome: '', tipo: '1', set: 'stati', elemento: sf.avversario, variante: VARIANTI[0].id },
+  ], sf.tiri, { id: 'sfida' });
+  const [me, lui] = P.giocatori;
+  lui.rimasti = 0; me.rimasti = sf.tiri; P.tiriTotali = sf.tiri; P.primo = me;
+  for (const p of sf.avversari) posaTappo(lui, p.d, p.x);
+  for (const p of sf.miei || []) posaTappo(me, p.d, p.x);
+  aggiornaHud();
+  const st = SF.stato();
+  tutorial.mostra({ passo: `Sfida del giorno n. ${sf.numero}${st.serie ? ` · 🔥 ${st.serie} ${st.serie === 1 ? 'giorno' : 'giorni'}` : ''}`, titolo: esc(sf.titolo),
+    testo: `<p>${esc(sf.testo)}</p><p class="piccolo">${sf.tiri === 1 ? 'Hai un tiro.' : `Hai ${sf.tiri} tiri.`} Puoi riprovare quante volte vuoi.</p>`, pulsanti: [{ id: 'ok', testo: 'Via!' }] });
+}
+async function fineSfida() {
+  const sf = P.sfida; if (!sf) return;
+  P.fase = 'fineManche'; P.corrente = null; aggiornaHud();
+  const [me] = P.giocatori;
+  const r = calcolaPunti();
+  const lanciati = P.tappi.filter((t) => t.g === me && t.lanciato && !t.posato).map((t) => distanzaDi(t));
+  const esito = { lanciati, inPunto: r.vincitore === me ? 'io' : r.vincitore ? 'loro' : null, mieiPunti: r.per[me.id] ?? 0 };
+  let riuscita = false; try { riuscita = !!sf.riuscita(esito); } catch (e) { console.error(e); }
+  const reg2 = SF.registra(sf.giorno, riuscita);
+  let sblocchi = [];
+  if (reg2.prima) sblocchi = carriera.premia('sfida', undefined, `Sfida n. ${sf.numero}`);
+  if (riuscita) { regia.accoda([{ tipo: 'vittoria', titolo: 'SFIDA VINTA', sottotitolo: `${reg2.serie} ${reg2.serie === 1 ? 'GIORNO' : 'GIORNI'} DI FILA`, grande: true, intensita: 1, durata: 2600 }]); suoni.spettacolo?.('vittoria', 1); }
+  await attendi(riuscita ? 1800 : 900);
+  await new Promise((ok) => regia.dopoGrandi(ok));
+  const testo = riuscita
+    ? `<p>${reg2.prima ? 'Sfida di oggi risolta! <b>+1 ⭐</b>' : 'Risolta di nuovo, bravo!'} Serie: <b>🔥 ${reg2.serie} ${reg2.serie === 1 ? 'giorno' : 'giorni'}</b> (record ${reg2.migliore}).</p>${sblocchi.length ? `<p>Hai sbloccato: <b>${sblocchi.map((x) => esc(x.nome)).join(', ')}</b>!</p>` : ''}<p class="piccolo">Domani c'è una sfida nuova.</p>`
+    : `<p>Non ce l'hai fatta${lanciati.some((d) => d != null) ? `: il tuo tappo migliore è a <b>${fmt(Math.min(...lanciati.filter((d) => d != null)))}</b>` : ''}. Riprova!</p>`;
+  const b = await tutorial.mostra({ posizione: 'centro', passo: `Sfida del giorno n. ${sf.numero}`, titolo: riuscita ? 'Ce l\'hai fatta!' : 'Quasi…', testo,
+    pulsanti: [{ id: 'riprova', testo: 'Riprova' }, ...(moviola.ultima ? [{ id: 'moviola', testo: '🎬', sec: true }] : []), { id: 'menu', testo: 'Menu', sec: true }] });
+  if (b === 'moviola') { await apriMoviola(moviola.ultima); await new Promise((ok) => { const f = () => { if (P.fase !== 'moviola') ok(); else setTimeout(f, 200); }; f(); }); P.sfida = sf; return fineSfidaMenu(sf); }
+  if (b === 'riprova') { avviaSfida(); return; }
+  tornaAlMenu();
+}
+async function fineSfidaMenu(sf) {
+  const b = await tutorial.mostra({ posizione: 'centro', passo: `Sfida del giorno n. ${sf.numero}`, titolo: esc(sf.titolo), testo: '', pulsanti: [{ id: 'riprova', testo: 'Riprova' }, { id: 'menu', testo: 'Menu', sec: true }] });
+  if (b === 'riprova') avviaSfida(); else tornaAlMenu();
+}
+$('apriSfida').onclick = () => avviaSfida();
+
+// ---------------------------------------------------------------- carriera, impostazioni, salvataggi
+function etichetteNovita() {
+  const st = SF.stato();
+  $('sfidaSerie').textContent = st.risoltaOggi ? `✓ fatta · 🔥 ${st.serie}` : st.serie ? `🔥 ${st.serie} di fila` : 'nuova!';
+  $('carrieraStelle').textContent = `${carriera.stelle()} ⭐`;
+}
+etichetteNovita();
+$('apriCarriera').onclick = () => carriera.apriPannello();
+// premio dei tornei: chiamato dalla cerimonia di fine torneo con il podio
+function premiaTorneo(podio) {
+  const mio = (podio || []).find((p) => p.giocatore != null && p.posto <= 3);
+  if (!mio) return [];
+  const nuovi = carriera.premia(`torneo${mio.posto}`, undefined, mio.nome);
+  if (nuovi.length) setTimeout(() => avviso(`Sbloccato: ${nuovi.map((x) => x.nome).join(', ')}!`, 3500), 400);
+  else avviso(`+${{ 1: 3, 2: 2, 3: 1 }[mio.posto]} ⭐ in carriera`, 2500);
+  disegnaScelteCampo(); etichetteNovita();
+  return nuovi;
+}
+$('apriImpostazioni').onclick = () => {
+  $('grafica').value = amb.qualita || sceltaGrafica;
+  $('graficaInfo').textContent = amb.qualitaEffettiva && (amb.qualita || sceltaGrafica) === 'auto' ? `Ora in uso: ${{ bassa: 'leggera', media: 'normale', alta: 'alta' }[amb.qualitaEffettiva] || amb.qualitaEffettiva}` : '';
+  $('campoGrafica').hidden = typeof amb.impostaQualita !== 'function';
+  $('campoVibra').hidden = !V.disponibile();
+  $('vibra').value = V.vibrazioneAttiva() ? 'si' : 'no';
+  $('impostazioni').hidden = false;
+};
+$('grafica').onchange = async (e) => {
+  sceltaGrafica = e.target.value; try { localStorage.setItem(CHIAVE_GRAFICA, sceltaGrafica); } catch {}
+  $('graficaInfo').textContent = 'Preparo la grafica…';
+  try { const q = await amb.impostaQualita?.(sceltaGrafica); $('graficaInfo').textContent = sceltaGrafica === 'auto' && q ? `Ora in uso: ${{ bassa: 'leggera', media: 'normale', alta: 'alta' }[q] || q}` : ''; }
+  catch (err) { console.error(err); $('graficaInfo').textContent = ''; }
+};
+$('vibra').onchange = (e) => V.attivaVibrazione(e.target.value === 'si');
+$('apriSalvataggi').onclick = async () => { const SV = await import('./gioco-salvataggi.js'); SV.apriPannello({ avviso }); };
+
 // ---------------------------------------------------------------- HUD
 // Tabellone luminoso in fondo (ambiente.js): amb.tabellone.aggiorna(dati), vedi docs/gioco.md.
 let ultimoTiro = null;
@@ -920,7 +1182,8 @@ function aggiornaHud() {
   aggiornaTabellone();
   const g = P.corrente;
   const r = calcolaPunti();
-  $('mancheInfo').textContent = `Mano ${Math.max(1, P.manche)} · a ${OBIETTIVO} · ` + (r.vincitore ? `In punto: ${r.vincitore.nome}` : r.pari ? 'Pari al millesimo' : `Tiro ${Math.min(P.tiriFatti + 1, P.tiriTotali)} di ${P.tiriTotali}`);
+  if (P.tutorial || P.sfida) $('mancheInfo').textContent = `${P.tutorial ? 'Tutorial' : 'Sfida del giorno'} · tiro ${Math.min(P.tiriFatti + 1, P.tiriTotali)} di ${P.tiriTotali}`;
+  else $('mancheInfo').textContent = `Mano ${Math.max(1, P.manche)} · a ${OBIETTIVO} · ` + (r.vincitore ? `In punto: ${r.vincitore.nome}` : r.pari ? 'Pari al millesimo' : `Tiro ${Math.min(P.tiriFatti + 1, P.tiriTotali)} di ${P.tiriTotali}`);
   $('punteggi').hidden = !!amb.tabellone?.aggiorna; // il tabellone in fondo mostra già punti e tappi
   $('punteggi').innerHTML = P.giocatori.map((x) => `<span class="pillola${x === g && P.fase !== 'fineManche' ? ' attivo' : ''}">${x.bandiera ? `<img src="${x.bandiera}" alt="">` : ''}${esc(x.nome)} <b>${x.punti}</b> <small>${x.rimasti ?? 0} ${x.rimasti === 1 ? 'tappo' : 'tappi'}</small></span>`).join('');
   const mio = g && g.tipo === 'umano' && P.fase === 'mira';
@@ -929,6 +1192,7 @@ function aggiornaHud() {
   $('aiuto').textContent = 'Trascina verso il basso per tendere, di lato per mirare, poi lascia';
   $('potenza').hidden = !(g && P.fase === 'mira');
   $('elastici').hidden = !(g && P.fase === 'mira');
+  $('moviola').hidden = !(moviola.ultima && g && g.tipo === 'umano' && P.fase === 'mira');
   $('elastici').innerHTML = DUREZZE.map((d) => `<button class="${g && d.id === g.durezza ? '' : 'sec'}" data-d="${d.id}" ${mio && !vietati(g).has(d.id) ? '' : 'disabled'} aria-label="Elastico ${esc(d.nome)}">${d.id}<small>${esc(d.nome)}</small></button>`).join('');
 }
 $('elastici').addEventListener('click', (e) => {
@@ -991,6 +1255,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   const dy = e.clientY - tocco.y0, dx = e.clientX - tocco.x0;
   P.tiro.tensione = limita(dy / (innerHeight * 0.4), 0, 1);
   P.tiro.angolo = limita((dx / (innerWidth * 0.45)) * ANGOLO_MAX, -ANGOLO_MAX, ANGOLO_MAX);
+  V.tensione(P.tiro.tensione);
   posizionaInMira();
 });
 const fineTocco = (e) => {
@@ -998,7 +1263,7 @@ const fineTocco = (e) => {
   tocco.id = null;
   if (P.fase !== 'mira') return;
   if (e.type === 'pointerup' && P.tiro.tensione >= 0.04) lancia();
-  else { P.tiro.tensione = 0; P.tiro.angolo = 0; posizionaInMira(); amb.elastico?.rilascia?.(); }
+  else { P.tiro.tensione = 0; P.tiro.angolo = 0; V.azzera(); posizionaInMira(); amb.elastico?.rilascia?.(); }
 };
 renderer.domElement.addEventListener('pointerup', fineTocco);
 renderer.domElement.addEventListener('pointercancel', fineTocco);
@@ -1020,17 +1285,19 @@ function ciclo() {
         else if (x.tipo === 'urtoSponda' && x.id === id && x.lato !== 'fondo') P.cronaca.sponde++;
       }
     }
-    if (Array.isArray(eventi) && eventi.some((x) => (x.tipo === 'urtoMuro' || x.tipo === 'urtoTappi') && (x.intensita ?? 1) > 0.15)) navigator.vibrate?.(15);
+    V.eventi(eventi);
     for (const t of P.tappi) {
       if (t === P.attivo && P.fase === 'mira') continue;
       const s = fis.stato(t.id); if (!s) continue;
       t.mesh.position.set(s.x, s.y ?? 0, s.z);
       t.mesh.rotation.set(s.rotX ?? 0, s.rotY ?? 0, s.rotZ ?? 0);
     }
+    if (P.fase === 'volo') moviola.registra(dt, P.tappi);
     if (P.fase === 'volo') {
       if (fis.tuttiFermi()) { P.fermoDa += dt; if (P.fermoDa > 0.35) fineLancio(); } else P.fermoDa = 0;
     }
   }
+  if (P.fase === 'moviola') moviola.passo(dt);
   try { amb.aggiorna?.(dt); } catch (e) { console.error(e); }
   aggiornaCamera(dt);
   if (amb.render) { try { amb.render(); } catch (e) { console.error(e); renderer.render(scene, camera); } } else renderer.render(scene, camera);
@@ -1068,7 +1335,12 @@ if (!new URLSearchParams(location.search).has('stanza') && !new URLSearchParams(
     icona: async (c, l) => { try { await mT?.caricaBandiere?.([c]); } catch {} return mT?.iconaTappoURL?.(c, l) || bandieraURL('stati', c); },
     vista: (v) => vista(v),
     sblocca: () => tele.sblocca(),
-  }).then(() => { vista('lancio'); if (P.fase === 'menu') { $('menu').hidden = false; mostraSetup(false); } });
+  }).then(() => {
+    vista('lancio');
+    if (P.fase !== 'menu') return;
+    // al primo avvio parte il tutorial (tre lanci guidati); poi sempre il menu
+    if (!TU.fatto()) avviaTutorial(); else { $('menu').hidden = false; mostraSetup(false); }
+  });
 }
 
 // via la schermata di caricamento statica di index.html: da qui in poi si vede l'intro (o il menu)

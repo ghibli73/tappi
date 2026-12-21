@@ -44,9 +44,21 @@ export const MATERIALE = Object.freeze({
   }),
 });
 
-// Unico tipo di tappo (per il menu): tutti uguali, cambia solo la grafica stampata.
+// Tipi di tappo (per il menu e gli sblocchi della carriera): misura, materiale e fisica sono
+// identici per tutti; cambia solo la finitura della lamiera (estetica).
+// guscio: colore della gonna (null = colore principale della faccia), metallo/ruvidezza del materiale.
+// faccia: { tinta, ruvidezza, vernice } per la stampa (vernice = clearcoat).
 export const TIPI_TAPPO = Object.freeze([
-  Object.freeze({ id: 'standard', nome: 'Tappo corona standard', colore: '#c9a227' }),
+  Object.freeze({ id: 'standard', nome: 'Tappo corona standard', colore: '#c9a227',
+    guscio: { colore: null, metallo: 0.95, ruvidezza: 0.16 }, faccia: { tinta: 0xffffff, ruvidezza: 0.35, vernice: 0.8 } }),
+  Object.freeze({ id: 'oro', nome: 'Finitura oro', colore: '#d4af37',
+    guscio: { colore: '#d4af37', metallo: 1, ruvidezza: 0.18 }, faccia: { tinta: 0xffffff, ruvidezza: 0.3, vernice: 0.9 } }),
+  Object.freeze({ id: 'argento', nome: 'Argento opaco', colore: '#b8bcc2',
+    guscio: { colore: '#b8bcc2', metallo: 1, ruvidezza: 0.45 }, faccia: { tinta: 0xf2f2f2, ruvidezza: 0.55, vernice: 0.2 } }),
+  Object.freeze({ id: 'cromato', nome: 'Cromato a specchio', colore: '#e9edf1',
+    guscio: { colore: '#e9edf1', metallo: 1, ruvidezza: 0.04 }, faccia: { tinta: 0xffffff, ruvidezza: 0.2, vernice: 1 } }),
+  Object.freeze({ id: 'vintage', nome: 'Ruggine vintage', colore: '#8a4b2a',
+    guscio: { colore: '#8a4b2a', metallo: 0.55, ruvidezza: 0.8 }, faccia: { tinta: 0xd9c9ad, ruvidezza: 0.8, vernice: 0 } }),
 ]);
 
 // Grafiche originali per la faccia superiore (nessun marchio reale).
@@ -435,13 +447,16 @@ export function creaTappo(o = {}) {
   const geo = geometrie(scala);
   const M = MATERIALE;
 
+  // finitura (solo estetica): o.variante o o.tipo, id di TIPI_TAPPO
+  const finitura = TIPI_TAPPO.find((t) => t.id === (o.variante ?? o.tipo)) ?? TIPI_TAPPO[0];
+  const fg = finitura.guscio, ff = finitura.faccia;
   const matGuscio = new THREE.MeshStandardMaterial({
-    color: colore, metalness: M.finitura.metallo, roughness: M.finitura.ruvidezza,
+    color: fg.colore ?? colore, metalness: fg.metallo, roughness: fg.ruvidezza,
   });
   const tex = texturaFaccia(set, elemento, { colore, ...o });
   const matFaccia = new THREE.MeshPhysicalMaterial({
-    color: tex ? 0xffffff : colore, map: tex, metalness: 0.35, roughness: 0.35,
-    clearcoat: 0.8, clearcoatRoughness: 0.12, // vernice lucida sopra la stampa
+    color: tex ? ff.tinta : colore, map: tex, metalness: 0.35, roughness: ff.ruvidezza,
+    clearcoat: ff.vernice, clearcoatRoughness: 0.12, // vernice lucida sopra la stampa
   });
   const matGuarn = new THREE.MeshStandardMaterial({ color: 0xe6e2d8, roughness: 0.9, metalness: 0 });
 
@@ -458,7 +473,7 @@ export function creaTappo(o = {}) {
   const fisica = datiFisici(scala);
   const tappo = {
     id,
-    tipo: 'standard',
+    tipo: finitura.id,
     set: setId,
     elemento,
     bandiera: set.bandiere ? elemento : null,

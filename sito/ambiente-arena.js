@@ -78,7 +78,7 @@ function textureStriscione(st = {}) {
 const MAGLIE = ['#d62828', '#f77f00', '#fcbf49', '#2a9d8f', '#1d70b8', '#ffffff', '#6a4c93', '#e76f51', '#0e5a8a', '#8ac926', '#222222', '#ff5d8f'];
 const PELLI = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac', '#a8714a'];
 
-function creaSpalti(radice, { yPavimento, zDa, zA, xInizio, file, riempimento, seme = 5, aspetto = {} }) {
+function creaSpalti(radice, { yPavimento, zDa, zA, xInizio, file, riempimento, seme = 5, aspetto = {}, passoPosa = 0 }) {
   const maglie = aspetto.maglie ?? MAGLIE, quotaCappello = aspetto.cappelli ?? 0.5;
   const gruppo = new THREE.Group();
   gruppo.name = 'spalti';
@@ -170,7 +170,7 @@ function creaSpalti(radice, { yPavimento, zDa, zA, xInizio, file, riempimento, s
   const spalle = [-1, 1].map((k) => new THREE.Matrix4().compose(
     new THREE.Vector3(k * 0.15, 0.55, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -k * 0.45)), new THREE.Vector3(1, 1, 1)));
   const mb = new THREE.Matrix4();
-  let t = 0, eccitazione = 0, applauso = 0;
+  let t = 0, eccitazione = 0, applauso = 0, attesa = 0;
   function posa() {
     for (let i = 0; i < n; i++) {
       const p = posti[i];
@@ -211,6 +211,10 @@ function creaSpalti(radice, { yPavimento, zDa, zA, xInizio, file, riempimento, s
       t += dt;
       eccitazione *= Math.exp(-dt * 0.6);
       applauso *= Math.exp(-dt * 0.5);
+      // in qualità bassa il pubblico si muove a 20 fotogrammi al secondo: meno lavoro per il telefono
+      attesa += dt;
+      if (attesa < passoPosa) return;
+      attesa = 0;
       posa();
     },
   };
@@ -282,7 +286,7 @@ function creaTorriFaro(radice, { yPavimento, punti, centro, altezza = 7 }) {
 // ---------------------------------------------------------------------------
 // creaArena
 // ---------------------------------------------------------------------------
-export function creaArena(radice, PISTA, { renderer = null, yPavimento, qualita = 'alta', tema = 'spiaggia', tabellone: tabEsistente = null } = {}) {
+export function creaArena(radice, PISTA, { renderer = null, yPavimento, qualita = 'media', tema = 'spiaggia', tabellone: tabEsistente = null } = {}) {
   const bassa = qualita === 'bassa';
   const T = TEMI[tema] ?? TEMI.spiaggia;
   const gruppo = new THREE.Group();
@@ -296,7 +300,8 @@ export function creaArena(radice, PISTA, { renderer = null, yPavimento, qualita 
   const zT = PISTA.zMuro + 8;
   const S = T.spalti ?? {};
   const pubblico = creaSpalti(gruppo, {
-    yPavimento, zDa, zA, xInizio: 2.0, file: bassa ? (S.fileBassa ?? 4) : (S.file ?? 6), riempimento: bassa ? 0.6 : 0.85, aspetto: S,
+    yPavimento, zDa, zA, xInizio: 2.0, file: bassa ? (S.fileBassa ?? 4) : (S.file ?? 6) + (qualita === 'alta' ? 2 : 0),
+    riempimento: bassa ? 0.6 : qualita === 'alta' ? 0.95 : 0.85, aspetto: S, passoPosa: bassa ? 0.05 : 0,
   });
   // sfondo del tema: terreno, edifici, montagne, mare... (ambiente-temi.js)
   const deco = T.decora(gruppo, { PISTA, yPavimento, zDa, zA, zT, bassa, renderer }) ?? {};
