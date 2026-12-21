@@ -25,6 +25,10 @@ async function carica(codice) {
   await caricaIndice();
   const voce = codice && indice[codice];
   if (!voce) return null;
+  // tutte le partiture in un solo file (partiture.json), per stare nel limite di file dell'app
+  if (!cache.has('*')) cache.set('*', fetch(new URL('partiture.json', BASE)).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+  const tutte = await cache.get('*');
+  if (tutte?.[voce.file]) return tutte[voce.file];
   if (!cache.has(voce.file)) cache.set(voce.file, fetch(new URL(voce.file, BASE)).then((r) => (r.ok ? r.json() : null)).catch(() => null));
   return cache.get(voce.file);
 }

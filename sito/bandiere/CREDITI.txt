@@ -1,4 +1,5 @@
 Bandiere vere usate nei tappi: codice, nome, licenza e fonte.
+Le bandiere CC BY e CC BY-SA vanno citate con autore e licenza (qui sotto); i file CC BY-SA restano sotto CC BY-SA (https://creativecommons.org/licenses/by-sa/4.0/), il resto del gioco no.
 
 AF	Afghanistan	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Afghanistan_(2013%E2%80%932021).svg
 AL	Albania	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Albania.svg
@@ -196,16 +197,55 @@ YE	Yemen	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Yemen
 ZM	Zambia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Zambia.svg
 ZW	Zimbabwe	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Zimbabwe.svg
 XAB	Abcasia	Pubblico dominio (raccolta hayleox/flags, da Wikimedia Commons)
+XN-ACA	Acadia	CC0 — https://commons.wikimedia.org/wiki/File:Flag_of_Acadia.svg
+XN-SLA	Alta Slesia	CC0 — https://commons.wikimedia.org/wiki/File:Flag_of_Upper_Silesia.svg
+XN-ASR	Assiria	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_the_Assyrians.svg
+XN-BAS	Baschiria	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Bashkortostan.svg
+XN-BIA	Biafra	CC BY-SA 3.0 — autore: Mysid — https://commons.wikimedia.org/wiki/File:Flag_of_Biafra.svg
+XN-BOE	Boemia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Bohemia.svg
+XN-KRL	Carelia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Karelia.svg
+XN-KSZ	Casciubia	Public domain — https://commons.wikimedia.org/wiki/File:POL_Kaszuby_flag.svg
+XNC	Cipro del Nord	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_the_Turkish_Republic_of_Northern_Cyprus.svg
+XN-CIR	Circassia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Adygea.svg
+XN-NIZ	Contea di Nizza	CC0 — https://commons.wikimedia.org/wiki/File:Flag_of_the_County_of_Nice.svg
+XN-FRA	Franconia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Franconia.svg
+XN-FRI	Friuli	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Friuli-Venezia_Giulia.svg
+XN-GAG	Gagauzia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Gagauzia.svg
+XN-KAR	Kárpátalja	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Carpathian_Ruthenia.svg
+XN-KAS	Kashmir	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Azad_Kashmir.svg
+XN-KAT	Katanga	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Katanga.svg
+XN-KHA	Khalistan	CC BY-SA 4.0 — autore: SpanishEmpireBall2009 — https://commons.wikimedia.org/wiki/File:Flag_of_Khalistan.svg
 XK	Kosovo	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Kosovo.svg
 XN-KUR	Kurdistan	MIT (flag-icons, Panayiotis Lipiridis)
+XN-LAD	Ladinia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Ladinia.svg
+XN-MOR	Moravia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Moravia.svg
+XOS	Ossezia del Sud	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_South_Ossetia.svg
+XN-PAP	Papua Occidentale	Public domain — https://commons.wikimedia.org/wiki/File:Morning_Star_flag.svg
+XN-ROM	Popolo rom	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_the_Romani_people.svg
 XN-PRI	Porto Rico	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Puerto_Rico.svg
 XN-QUE	Québec	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Quebec.svg
+XN-RAE	Raetia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Raetia.svg
+XN-RAP	Rapa Nui	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Rapa_Nui,_Chile.svg
+XN-GEN	Repubblica di Genova	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Genoa.svg
 EH	Sahara Occidentale	Pubblico dominio (hata)
+XN-SAP	Sápmi	Public domain — https://commons.wikimedia.org/wiki/File:Sami_flag.svg
+XSL	Somaliland	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Somaliland.svg
+XN-STI	Sudtirolo	CC BY 3.0 — autore: F l a n k e r — https://commons.wikimedia.org/wiki/File:Flag_of_South_Tyrol.svg
 TW	Taiwan	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_the_Republic_of_China.svg
+XN-TAM	Tamil Eelam	CC BY-SA 4.0 — autore: Tyiqnqnenq — https://commons.wikimedia.org/wiki/File:Tamil_Eelam_Flag.svg
+XN-TAT	Tatarstan	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Tatarstan.svg
+XN-SZE	Terra dei Siculi	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Szekely_Land.svg
+XN-TIB	Tibet	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Tibet.svg
+XN-TRS	Transilvania	CC BY-SA 4.0 — autore: Arcsaber1337 — https://commons.wikimedia.org/wiki/File:Flag_of_Transylvania.svg
+XTR	Transnistria	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Transnistria_(state).svg
+XN-TUR	Turkestan Orientale	Public domain — https://commons.wikimedia.org/wiki/File:Kokbayraq_flag.svg
+XN-YOR	Yorkshire	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Yorkshire.svg
+XN-ZAN	Zanzibar	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Zanzibar.svg
 IT-ABR	Abruzzo	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Abruzzo.svg
 IT-BAS	Basilicata	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Basilicata.svg
 IT-CAL	Calabria	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Calabria.svg
 IT-CAM	Campania	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Campania.svg
+IT-EMR	Emilia-Romagna	CC BY-SA 4.0 — autore: Gambo7 — https://commons.wikimedia.org/wiki/File:Flag_of_Emilia-Romagna_(de_facto).svg
 IT-FVG	Friuli-Venezia Giulia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Friuli-Venezia_Giulia.svg
 IT-LAZ	Lazio	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Lazio.svg
 IT-LIG	Liguria	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Liguria.svg
@@ -213,13 +253,18 @@ IT-LOM	Lombardia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_
 IT-MAR	Marche	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Marche.svg
 IT-MOL	Molise	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Molise.svg
 IT-PIE	Piemonte	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Piedmont.svg
+IT-PUG	Puglia	CC BY-SA 3.0 — autore: Angelus — https://commons.wikimedia.org/wiki/File:Flag_of_Apulia.svg
+IT-SAR	Sardegna	CC BY-SA 3.0 — autore: Angelus — https://commons.wikimedia.org/wiki/File:Flag_of_Sardinia,_Italy.svg
 IT-SIC	Sicilia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Sicily_(revised).svg
+IT-TOS	Toscana	CC BY-SA 3.0 — autore: Angelo Romano — https://commons.wikimedia.org/wiki/File:Flag_of_Tuscany.svg
 IT-TAA	Trentino-Alto Adige	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Trentino-South_Tyrol.svg
 IT-UMB	Umbria	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Umbria.svg
 IT-VDA	Valle d'Aosta	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Valle_d%27Aosta.svg
+IT-VEN	Veneto	CC BY-SA 3.0 — autore: Derivative work: F l a n k e r — https://commons.wikimedia.org/wiki/File:Flag_of_Veneto.svg
 AX	Åland	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_%C3%85land.svg
 FR-ALS	Alsazia	Pubblico dominio (raccolta hayleox/flags, da Wikimedia Commons)
 AT-4	Alta Austria	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Tirol_and_Upper_Austria.svg
+FR-ARA	Alvernia-Rodano-Alpi	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_the_region_Auvergne-Rh%C3%B4ne-Alpes.svg
 DE-HH	Amburgo	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Hamburg.svg
 ES-AN	Andalusia	Pubblico dominio (raccolta hayleox/flags, da Wikimedia Commons)
 FR-AQU	Aquitania	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Nouvelle-Aquitaine.svg
@@ -230,8 +275,10 @@ PT-20	Azzorre	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_
 DE-BW	Baden-Württemberg	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Baden-W%C3%BCrttemberg.svg
 AT-3	Bassa Austria	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Lower_Austria.svg
 DE-NI	Bassa Sassonia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Lower_Saxony.svg
+PL-02	Bassa Slesia	Public domain — https://commons.wikimedia.org/wiki/File:POL_wojew%C3%B3dztwo_dolno%C5%9Bl%C4%85skie_flag.svg
 DE-BY	Baviera	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Bavaria_(lozengy).svg
 DE-BE	Berlino	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Berlin.svg
+FR-BFC	Borgogna-Franca Contea	CC BY-SA 4.0 — autore: SiBr4; base files by Patricia.fidi, Damouns and Superbenjamin — https://commons.wikimedia.org/wiki/File:Flag_of_Bourgogne-Franche-Comt%C3%A9_(light_color_variant).svg
 NL-NB	Brabante Settentrionale	Public domain — https://commons.wikimedia.org/wiki/File:North_Brabant-Flag.svg
 DE-BB	Brandeburgo	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Brandenburg.svg
 DE-HB	Brema	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Bremen.svg
@@ -273,15 +320,20 @@ FR-CVL	Centro-Valle della Loira	Pubblico dominio (raccolta hayleox/flags, da Wik
 ES-CE	Ceuta	Pubblico dominio (raccolta hayleox/flags, da Wikimedia Commons)
 ES-MD	Comunità di Madrid	CC0 — https://commons.wikimedia.org/wiki/File:Flag_of_the_Community_of_Madrid.svg
 ES-VC	Comunità Valenciana	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_the_Land_of_Valencia_(official).svg
+IE-C	Connacht	CC BY-SA 3.0 — autore: First author Caomhan27 — https://commons.wikimedia.org/wiki/File:Flag_of_Connacht.svg
+GB-CORN	Cornovaglia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Cornwall.svg
 FR-COR	Corsica	CC0 — https://commons.wikimedia.org/wiki/File:Flag_of_Corsica.svg
+PL-04	Cuiavia-Pomerania	Public domain — https://commons.wikimedia.org/wiki/File:POL_wojew%C3%B3dztwo_kujawsko-pomorskie_flag.svg
 NL-DR	Drenthe	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Drenthe.svg
 ES-EX	Estremadura	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Extremadura,_Spain_(with_coat_of_arms).svg
+BE-VLG	Fiandre	CC0 — https://commons.wikimedia.org/wiki/File:Flag_of_Flanders.svg
 NL-FL	Flevoland	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Flevoland.svg
 NL-FR	Frisia	Public domain — https://commons.wikimedia.org/wiki/File:Frisian_flag.svg
 ES-GA	Galizia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Galicia.svg
 GB-WLS	Galles	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Wales.svg
 NL-GE	Gheldria	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Gelderland.svg
 GI	Gibilterra	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Gibraltar.svg
+PL-30	Grande Polonia	Public domain — https://commons.wikimedia.org/wiki/File:POL_wojew%C3%B3dztwo_wielkopolskie_flag.svg
 GL	Groenlandia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Greenland.svg
 NL-GR	Groninga	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Groningen.svg
 GG	Guernsey	CC0 — https://commons.wikimedia.org/wiki/File:Flag_of_Guernsey.svg
@@ -292,32 +344,53 @@ ES-IB	Isole Baleari	CC0 — https://commons.wikimedia.org/wiki/File:Flag_of_the_
 FO	Isole Fær Øer	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_the_Faroe_Islands.svg
 JE	Jersey	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Jersey.svg
 ES-RI	La Rioja	CC BY 2.5 — autore: jynus — https://commons.wikimedia.org/wiki/File:Flag_of_La_Rioja_(with_coat_of_arms).svg
+IE-L	Leinster	CC BY-SA 3.0 — autore: Setanta Saki — https://commons.wikimedia.org/wiki/File:Flag_of_Leinster.svg
 NL-LI	Limburgo (Paesi Bassi)	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Limburg_(Netherlands).svg
+PL-10	Łódź	Public domain — https://commons.wikimedia.org/wiki/File:POL_wojew%C3%B3dztwo_%C5%82%C3%B3dzkie_1_flag.svg
 FR-LOR	Lorena	Pubblico dominio (raccolta hayleox/flags, da Wikimedia Commons)
+PL-06	Lublino	Public domain — https://commons.wikimedia.org/wiki/File:POL_wojew%C3%B3dztwo_lubelskie_flag.svg
+PL-08	Lubusz	Public domain — https://commons.wikimedia.org/wiki/File:POL_wojew%C3%B3dztwo_lubuskie_flag.svg
 PT-30	Madeira	Pubblico dominio (raccolta hayleox/flags, da Wikimedia Commons)
+PL-14	Masovia	Public domain — https://commons.wikimedia.org/wiki/File:POL_wojew%C3%B3dztwo_mazowieckie_flag.svg
 DE-MV	Meclemburgo-Pomerania Anteriore	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Mecklenburg-Western_Pomerania.svg
 ES-ML	Melilla	Pubblico dominio (raccolta hayleox/flags, da Wikimedia Commons)
+IE-M	Munster	CC BY-SA 3.0 — autore: Caomhan27 — https://commons.wikimedia.org/wiki/File:Flag_of_Munster.svg
 ES-NC	Navarra	Public domain — https://commons.wikimedia.org/wiki/File:Bandera_de_Navarra.svg
 FR-NOR	Normandia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Normandie.svg
+FR-OCC	Occitania	CC BY-SA 4.0 — autore: Thom.lanaud — https://commons.wikimedia.org/wiki/File:Flag_of_R%C3%A9gion_Occitanie_(symbol_only).svg
 NL-ZH	Olanda Meridionale	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Zuid-Holland.svg
 NL-NH	Olanda Settentrionale	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_North_Holland.svg
+PL-16	Opole	Public domain — https://commons.wikimedia.org/wiki/File:POL_wojew%C3%B3dztwo_opolskie_flag.svg
 NL-OV	Overijssel	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Overijssel.svg
 ES-PV	Paesi Baschi	Pubblico dominio (raccolta hayleox/flags, da Wikimedia Commons)
 FR-PDL	Paesi della Loira	Pubblico dominio (raccolta hayleox/flags, da Wikimedia Commons)
+PL-12	Piccola Polonia	Public domain — https://commons.wikimedia.org/wiki/File:POL_wojew%C3%B3dztwo_ma%C5%82opolskie_flag.svg
+PL-20	Podlachia	Public domain — https://commons.wikimedia.org/wiki/File:POL_wojew%C3%B3dztwo_podlaskie_flag.svg
+PL-22	Pomerania	Public domain — https://commons.wikimedia.org/wiki/File:POL_wojew%C3%B3dztwo_pomorskie_flag.svg
+PL-32	Pomerania Occidentale	Public domain — https://commons.wikimedia.org/wiki/File:POL_wojew%C3%B3dztwo_zachodniopomorskie_flag.svg
+PL-18	Precarpazia	Public domain — https://commons.wikimedia.org/wiki/File:POL_wojew%C3%B3dztwo_podkarpackie_flag.svg
 FR-PAC	Provenza-Alpi-Costa Azzurra	Pubblico dominio (raccolta hayleox/flags, da Wikimedia Commons)
 ES-MC	Regione di Murcia	CC0 — https://commons.wikimedia.org/wiki/File:Flag_of_the_Region_of_Murcia.svg
 DE-NW	Renania Settentrionale-Vestfalia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_North_Rhine-Westphalia.svg
 DE-RP	Renania-Palatinato	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Rhineland-Palatinate.svg
 DE-SL	Saarland	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Saarland.svg
 AT-5	Salisburgo	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Salzburg,_Vienna,_Vorarlberg.svg
+PL-26	Santacroce	Public domain — https://commons.wikimedia.org/wiki/File:POL_wojew%C3%B3dztwo_%C5%9Bwi%C4%99tokrzyskie_flag.svg
 DE-SN	Sassonia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Saxony.svg
 DE-ST	Sassonia-Anhalt	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Saxony-Anhalt_(state).svg
+FR-SAV	Savoia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Savoie.svg
+SE-M	Scania	Public domain — https://commons.wikimedia.org/wiki/File:Sk%C3%A5nska_flaggan.svg
 DE-SH	Schleswig-Holstein	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Schleswig-Holstein.svg
 GB-SCT	Scozia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Scotland.svg
+GB-ZET	Shetland	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Shetland.svg
+PL-24	Slesia	Public domain — https://commons.wikimedia.org/wiki/File:POL_wojew%C3%B3dztwo_%C5%9Bl%C4%85skie_flag.svg
 AT-6	Stiria	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Styria.svg
 AT-7	Tirolo	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Tirol_and_Upper_Austria.svg
 DE-TH	Turingia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Thuringia.svg
+IE-U	Ulster	CC BY-SA 3.0 — autore: Caomhan27 — https://commons.wikimedia.org/wiki/File:Flag_of_Ulster.svg
 NL-UT	Utrecht	Public domain — https://commons.wikimedia.org/wiki/File:Utrecht_(province)-Flag.svg
+BE-WAL	Vallonia	CC0 — https://commons.wikimedia.org/wiki/File:Flag_of_Wallonia.svg
+PL-28	Varmia-Masuria	Public domain — https://commons.wikimedia.org/wiki/File:POL_wojew%C3%B3dztwo_warmi%C5%84sko-mazurskie_flag.svg
 AT-9	Vienna	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Salzburg,_Vienna,_Vorarlberg.svg
 AT-8	Vorarlberg	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Salzburg,_Vienna,_Vorarlberg.svg
 NL-ZE	Zelanda	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Zeeland.svg
