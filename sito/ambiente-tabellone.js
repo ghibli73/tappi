@@ -450,6 +450,51 @@ const ANIM = {
     titoloZoom(d, t, e.titolo || '!', { y: DH * 0.42, px: 24, col: GIALLO });
     sotto(d, e.sottotitolo || e.giocatore?.nome, t, { ritardo: 0.3, y: DH * 0.82, px: 11 });
   } },
+  // presentazione dei giocatori: bandiera che entra da sinistra, nome grande, numero del giocatore
+  presenta: { durata: 1.6, disegna(d, t, e, img) {
+    const ent = ease(t / 0.35);
+    const tmp = this.tmp ??= document.createElement('canvas');
+    tmp.width = 80; tmp.height = 54;
+    const g = tmp.getContext('2d'); g.clearRect(0, 0, 80, 54); bandiera(g, img, 0, 0, 80, 54);
+    for (let c = 0; c < 80; c += 2) {
+      const dy = Math.sin(c * 0.12 - t * 6) * 2.5 * (c / 80);
+      d.drawImage(tmp, c, 0, 2, 54, 6 + c - (1 - ent) * 100, DH * 0.5 - 27 + dy, 2, 54);
+    }
+    const xT = 6 + 80 + (DW - 86) / 2;
+    if (e.sottotitolo) testo(d, e.sottotitolo, xT + (1 - ent) * 140, DH * 0.2, { px: 10, col: AMBRA, max: DW - 92 });
+    if (t > 0.2) {
+      const k = ease((t - 0.2) / 0.3), sc = 1.8 - 0.8 * k;
+      d.save(); d.translate(xT, DH * 0.52); d.scale(sc, sc); d.globalAlpha = k;
+      testo(d, e.giocatore?.nome ?? e.titolo ?? '', 0, 0, { px: 20, col: BIANCO, contorno: true, max: (DW - 92) / sc });
+      d.restore(); d.globalAlpha = 1;
+    }
+    if (e.numero) testo(d, `GIOCATORE ${e.numero}`, xT, DH * 0.82, { px: 9, col: BLU });
+    cornice(d, t, [AMBRA, BIANCO], 6);
+  } },
+  // la sfida: bandiere ai lati, VS con lampo in mezzo
+  vs: { durata: 2, cue: () => [['colpo', 0.25, { intensita: 1 }], ['esplodi', 0.27]], trema: (t) => (t > 0.25 && t < 0.45 ? 3 : 0), disegna(d, t, e) {
+    const g = e.giocatori ?? [];
+    if (g.length <= 2) {
+      const ent = ease(t / 0.3);
+      for (let k = 0; k < 2; k++) {
+        const im = immagine(g[k]);
+        const x = k ? DW - 66 + (1 - ent) * 80 : 6 - (1 - ent) * 80;
+        bandiera(d, im, x, DH * 0.2, 60, 40);
+        testo(d, g[k]?.nome ?? '', k ? DW - 36 : 36, DH * 0.82, { px: 10, col: BIANCO, max: 66 });
+      }
+    } else {
+      g.slice(0, 4).forEach((x, k) => { const w = 38; bandiera(d, immagine(x), 8 + k * (w + 8) + (DW - 4 * (w + 8)) / 2, DH * 0.62, w, 26); });
+    }
+    if (t > 0.25) {
+      const k = ease((t - 0.25) / 0.2), sc = 2.4 - 1.4 * k;
+      d.save(); d.translate(DW / 2, g.length <= 2 ? DH * 0.45 : DH * 0.3); d.scale(sc, sc);
+      testo(d, g.length <= 2 ? 'VS' : 'SFIDA', 0, 0, { px: 30, col: Math.floor(t * 10) % 2 ? GIALLO : ROSSO, contorno: true });
+      d.restore();
+      const ps = this.ps ??= scintille(50, DW / 2, DH * 0.45, 90, [GIALLO, BIANCO, ROSSO], 41);
+      disegnaScintille(d, ps, t - 0.25, 50);
+    }
+    cornice(d, t, [ROSSO, GIALLO, BIANCO], 10);
+  } },
   // premiazione: bandiera del campione che sventola, CAMPIONE che pulsa, nome, scintille a ondate
   campione: { durata: 8, festa: 1, disegna(d, t, e, img) {
     const tmp = this.tmp ??= document.createElement('canvas');

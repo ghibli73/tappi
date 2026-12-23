@@ -7,8 +7,9 @@ export const fatto = () => { try { return localStorage.getItem(CHIAVE) === 'fatt
 export const segnaFatto = () => { try { localStorage.setItem(CHIAVE, 'fatto'); } catch {} };
 
 const CSS = `
-#tutorial{position:fixed;left:50%;transform:translateX(-50%);width:min(440px,calc(100vw - 24px));z-index:8;background:#fffaf0;color:#1f2a33;
-  border-radius:20px;padding:16px 18px 14px;box-shadow:0 10px 30px #0008;border:3px solid #ffc95a;font:600 17px/1.45 Nunito,sans-serif;animation:tutEntra .35s cubic-bezier(.2,1.4,.4,1)}
+#tutorial{position:fixed;left:50%;transform:translateX(-50%);width:min(440px,calc(100vw - 24px));z-index:8;color:#1d1a17;
+  background:var(--grana,none),linear-gradient(160deg,#fbf5e4,var(--latta-crema2,#efe0bd));border:4px solid var(--latta-blu,#0d4f7a);
+  border-radius:18px;padding:16px 18px 14px;box-shadow:inset 0 0 0 3px #f6edd6,inset 0 0 0 5px #b8955a,0 3px 0 #06283f,0 12px 30px #0008;font:600 17px/1.45 Nunito,sans-serif;animation:tutEntra .35s cubic-bezier(.2,1.4,.4,1)}
 #tutorial.alto{top:calc(max(10px,env(safe-area-inset-top)) + 56px)}
 #tutorial.centro{top:50%;translate:0 -50%}
 #tutorial h3{margin:0 0 6px;font:400 22px "Lilita One",sans-serif;color:#c8102e;letter-spacing:.3px}

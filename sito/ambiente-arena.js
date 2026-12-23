@@ -7,6 +7,9 @@ import * as THREE from 'three';
 import { creaTabellone, immagine } from './ambiente-tabellone.js';
 import { TEMI } from './ambiente-temi.js';
 
+let disegnaBandiera = null;
+import('./tappi-bandiere.js').then((m) => { disegnaBandiera = m.disegnaBandiera; }).catch(() => {});
+
 export function rumore(seed) {
   let s = seed >>> 0;
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
@@ -171,11 +174,22 @@ function creaSpalti(radice, { yPavimento, zDa, zA, xInizio, file, riempimento, s
     new THREE.Vector3(k * 0.15, 0.55, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -k * 0.45)), new THREE.Vector3(1, 1, 1)));
   const mb = new THREE.Matrix4();
   let t = 0, eccitazione = 0, applauso = 0, attesa = 0;
+  // ola (onda che fa il giro degli spalti), silenzio prima del tiro, bandiere dei due stati
+  let tOla = -99, quiete = 0, quieteObiettivo = 0;
+  const zMin = zDa, lungo = zA - zDa;
+  const giro = (p) => (p.lato < 0 ? (p.z - zMin) / lungo : 1 + (zA - p.z) / lungo); // 0..2 attorno alla pista
+  const portaBandiera = posti.map((_, i) => i % 5 === 2);
+  const asta = new THREE.Matrix4().makeTranslation(0.17, 1.02, 0);
+  let bandiereIM = [];
   function posa() {
+    const fOla = (t - tOla) * 0.55; // giri al secondo
     for (let i = 0; i < n; i++) {
       const p = posti[i];
-      const salto = eccitazione * Math.max(0, Math.sin(t * p.freq * 3.2 + p.fase)) * 0.22;
-      const dondolo = Math.sin(t * p.freq + p.fase) * 0.04;
+      const calma = 1 - quiete;
+      let salto = eccitazione * calma * Math.max(0, Math.sin(t * p.freq * 3.2 + p.fase)) * 0.22;
+      let ola = 0;
+      if (fOla >= 0 && fOla < 2.4) { const d = fOla - giro(p); ola = Math.exp(-d * d * 60); salto += ola * 0.3; }
+      const dondolo = Math.sin(t * p.freq + p.fase) * 0.04 * calma;
       e.set(0, p.lato > 0 ? -Math.PI / 2 : Math.PI / 2, dondolo);
       q.setFromEuler(e);
       v.set(p.x, p.y + salto, p.z);
@@ -184,8 +198,8 @@ function creaSpalti(radice, { yPavimento, zDa, zA, xInizio, file, riempimento, s
       corpi.setMatrixAt(i, m);
       teste.setMatrixAt(i, m);
       cappelli.setMatrixAt(i, conCappello[i] ? m : nascosto);
-      // braccia: alzate (sopra la testa) quando esultano o applaudono
-      const su = eccitazione > 0.15 || applauso > 0.15;
+      // braccia: alzate (sopra la testa) quando esultano, applaudono o passa l'ola; giù nel silenzio
+      const su = ((eccitazione > 0.15 || applauso > 0.15) && quiete < 0.5) || ola > 0.3;
       if (su) {
         for (let k = 0; k < 2; k++) braccia.setMatrixAt(2 * i + k, mb.multiplyMatrices(m, spalle[k]));
       } else {
@@ -193,10 +207,43 @@ function creaSpalti(radice, { yPavimento, zDa, zA, xInizio, file, riempimento, s
         braccia.setMatrixAt(2 * i + 1, nascosto);
       }
     }
+    // bandiere sventolate da un tifoso su cinque
+    if (bandiereIM.length) {
+      const cont = bandiereIM.map(() => 0);
+      for (let i = 0; i < n; i++) {
+        if (!portaBandiera[i]) continue;
+        const k = i % bandiereIM.length, im = bandiereIM[k];
+        const p = posti[i];
+        const ag = Math.sin(t * 3 + p.fase) * 0.5 * (1 - quiete * 0.8);
+        e.set(0, p.lato > 0 ? -Math.PI / 2 : Math.PI / 2, ag);
+        q.setFromEuler(e); v.set(p.x, p.y, p.z); sc.setScalar(p.scala);
+        m.compose(v, q, sc);
+        im.setMatrixAt(cont[k]++, mb.multiplyMatrices(m, asta));
+      }
+      bandiereIM.forEach((im, k) => { im.count = cont[k]; im.instanceMatrix.needsUpdate = true; });
+    }
     corpi.instanceMatrix.needsUpdate = true;
     teste.instanceMatrix.needsUpdate = true;
     braccia.instanceMatrix.needsUpdate = true;
     cappelli.instanceMatrix.needsUpdate = true;
+  }
+  const geoBand = new THREE.PlaneGeometry(0.34, 0.23).translate(0.17, 0.08, 0);
+  function impostaBandiere(codici = [], disegna) {
+    for (const im of bandiereIM) { gruppo.remove(im); im.material.map?.dispose(); im.material.dispose(); }
+    bandiereIM = [];
+    const quanti = posti.filter((_, i) => portaBandiera[i]).length;
+    codici.slice(0, 4).forEach((cod) => {
+      const c = document.createElement('canvas'); c.width = 96; c.height = 64;
+      const g = c.getContext('2d');
+      g.fillStyle = '#888'; g.fillRect(0, 0, 96, 64);
+      try { disegna?.(g, cod, 0, 0, 96, 64); } catch (er) { /* bandiera non disponibile */ }
+      g.fillStyle = '#ddd'; g.fillRect(0, 0, 3, 64); // l'asta
+      const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+      const im = new THREE.InstancedMesh(geoBand, new THREE.MeshLambertMaterial({ map: tx, side: THREE.DoubleSide }), Math.ceil(quanti / codici.length) + 1);
+      im.frustumCulled = false; im.count = 0;
+      gruppo.add(im);
+      bandiereIM.push(im);
+    });
   }
   posa();
 
@@ -207,8 +254,17 @@ function creaSpalti(radice, { yPavimento, zDa, zA, xInizio, file, riempimento, s
     /** Applauso (braccia su, senza salti), intensita 0..1. */
     applaude(intensita = 1) { applauso = Math.max(applauso, Math.min(1, intensita)); },
     calma() { eccitazione = 0; applauso = 0; },
+    /** Ola: un'onda che fa il giro degli spalti in circa 4 secondi. */
+    ola() { tOla = t; },
+    /** Silenzio prima del tiro: il pubblico si ferma e abbassa le braccia (false per tornare normale). */
+    silenzio(si = true) { quieteObiettivo = si ? 1 : 0; if (si) { eccitazione = 0; applauso = 0; } },
+    /** Un tifoso su cinque sventola la bandiera di uno di questi stati (codici, es. ['IT', 'BR']); [] per toglierle. */
+    bandiere(codici = []) { impostaBandiere(codici, disegnaBandiera); },
+    /** Posizioni del pubblico (per flash e coriandoli). */
+    get posti() { return posti; },
     aggiorna(dt) {
       t += dt;
+      quiete += (quieteObiettivo - quiete) * (1 - Math.exp(-dt * 4));
       eccitazione *= Math.exp(-dt * 0.6);
       applauso *= Math.exp(-dt * 0.5);
       // in qualità bassa il pubblico si muove a 20 fotogrammi al secondo: meno lavoro per il telefono
@@ -306,15 +362,132 @@ export function creaArena(radice, PISTA, { renderer = null, yPavimento, qualita 
   // sfondo del tema: terreno, edifici, montagne, mare... (ambiente-temi.js)
   const deco = T.decora(gruppo, { PISTA, yPavimento, zDa, zA, zT, bassa, renderer }) ?? {};
 
+  // --- flash dei telefoni e coriandoli sparati dalle tribune -------------------
+  const NF = bassa ? 16 : 40;
+  const posFl = new Float32Array(NF * 3), colFl = new Float32Array(NF * 3), vitaFl = new Float32Array(NF);
+  const geoFl = new THREE.BufferGeometry();
+  geoFl.setAttribute('position', new THREE.BufferAttribute(posFl, 3).setUsage(THREE.DynamicDrawUsage));
+  geoFl.setAttribute('color', new THREE.BufferAttribute(colFl, 3).setUsage(THREE.DynamicDrawUsage));
+  const flashPunti = new THREE.Points(geoFl, new THREE.PointsMaterial({ size: 9, sizeAttenuation: false, vertexColors: true,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
+  flashPunti.frustumCulled = false;
+  gruppo.add(flashPunti);
+  let iFl = 0, flashDaFare = 0;
+  function flash(n = 12) { flashDaFare += n; }
+  const NC = bassa ? 140 : 360;
+  const cori = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.05, 0.035), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), NC);
+  cori.frustumCulled = false; cori.count = 0;
+  gruppo.add(cori);
+  const coriandoli = [];
+  const COLORI_C = ['#ffe14a', '#ff3b2f', '#3dff6e', '#4fb6ff', '#ffffff', '#d07bff', '#ff9a1f'].map((c) => new THREE.Color(c));
+  function spara(intensita = 1) {
+    const n = Math.round(NC * 0.6 * Math.min(1, intensita));
+    for (let i = 0; i < n; i++) {
+      if (coriandoli.length >= NC) coriandoli.shift();
+      const s = i % 2 ? 1 : -1;
+      coriandoli.push({ x: s * 1.95, y: yPavimento + 1.0, z: zDa + 1 + Math.random() * (zA - zDa - 2),
+        vx: -s * (1.2 + Math.random() * 1.6), vy: 3 + Math.random() * 2.5, vz: (Math.random() - 0.5) * 0.8,
+        rx: Math.random() * 6, ry: Math.random() * 6, vr: 5 + Math.random() * 8, t: 0, vita: 4 + Math.random() * 2, c: COLORI_C[i % COLORI_C.length] });
+    }
+  }
+  const mC = new THREE.Matrix4(), qC = new THREE.Quaternion(), eC = new THREE.Euler(), vC = new THREE.Vector3(), sC = new THREE.Vector3(1, 1, 1);
+  function aggiornaEffettiPubblico(dt) {
+    // flash: lampi brevissimi in punti a caso fra il pubblico
+    const posti = pubblico.posti;
+    while (flashDaFare >= 1 && posti.length) {
+      flashDaFare -= 1;
+      const p = posti[Math.floor(Math.random() * posti.length)];
+      posFl.set([p.x, p.y + 0.75, p.z], iFl * 3); vitaFl[iFl] = 0.12 + Math.random() * 0.08;
+      iFl = (iFl + 1) % NF;
+    }
+    if (flashDaFare > 0 && Math.random() < 0.3) flashDaFare = Math.max(0, flashDaFare - 0.5);
+    for (let i = 0; i < NF; i++) {
+      vitaFl[i] = Math.max(0, vitaFl[i] - dt);
+      const k = vitaFl[i] > 0 ? 3 : 0;
+      colFl[i * 3] = colFl[i * 3 + 1] = k; colFl[i * 3 + 2] = k * 1.05;
+    }
+    geoFl.attributes.position.needsUpdate = true; geoFl.attributes.color.needsUpdate = true;
+    if (!coriandoli.length && !cori.count) return;
+    let j = 0;
+    for (let i = coriandoli.length - 1; i >= 0; i--) {
+      const q = coriandoli[i];
+      q.t += dt;
+      if (q.t > q.vita) { coriandoli.splice(i, 1); continue; }
+      q.vy = Math.max(q.vy - 4 * dt, -0.5); q.vx *= Math.exp(-dt * 0.8); q.vz *= Math.exp(-dt * 0.8);
+      q.x += (q.vx + Math.sin(q.t * 2.3 + q.rx) * 0.2) * dt; q.y += q.vy * dt; q.z += q.vz * dt;
+      const suolo = Math.abs(q.x) < 0.8 ? -0.02 : yPavimento + 0.01;
+      if (q.y < suolo) { q.y = suolo; q.vx = q.vz = q.vy = q.vr = 0; }
+      q.rx += q.vr * dt; q.ry += q.vr * 0.7 * dt;
+    }
+    for (const q of coriandoli) {
+      eC.set(q.rx, q.ry, 0); qC.setFromEuler(eC); vC.set(q.x, q.y, q.z);
+      cori.setMatrixAt(j, mC.compose(vC, qC, sC)); cori.setColorAt(j, q.c); j++;
+    }
+    cori.count = j;
+    cori.instanceMatrix.needsUpdate = true;
+    if (cori.instanceColor) cori.instanceColor.needsUpdate = true;
+  }
+
+  // --- segnapunti a gesso accanto alla tavola ------------------------------------
+  const cLav = document.createElement('canvas'); cLav.width = 256; cLav.height = 192;
+  const gLav = cLav.getContext('2d');
+  const texLav = new THREE.CanvasTexture(cLav); texLav.colorSpace = THREE.SRGBColorSpace;
+  function scriviLavagna(gioc = []) {
+    const g = gLav;
+    g.fillStyle = '#23352b'; g.fillRect(0, 0, 256, 192);
+    for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.06})`; g.fillRect(Math.random() * 256, Math.random() * 192, 6, 2); }
+    g.fillStyle = 'rgba(255,255,255,0.92)'; g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 3; g.lineCap = 'round';
+    g.font = 'bold 26px "Comic Sans MS", "Segoe Print", "Chalkboard SE", cursive'; g.textBaseline = 'middle';
+    g.fillText('PUNTI', 12, 22);
+    g.beginPath(); g.moveTo(10, 40); g.lineTo(246, 42); g.stroke();
+    gioc.slice(0, 4).forEach((x, i) => {
+      const y = 64 + i * 34;
+      g.font = 'bold 22px "Comic Sans MS", "Segoe Print", cursive';
+      g.fillText(String(x.nome ?? '').slice(0, 10), 12, y, 110);
+      // stanghette a gruppi di cinque, come al bar
+      const pt = Math.max(0, Math.min(15, x.punti ?? 0));
+      for (let k = 0; k < pt; k++) {
+        const gr = Math.floor(k / 5), r = k % 5, x0 = 130 + gr * 40;
+        g.beginPath();
+        if (r < 4) { g.moveTo(x0 + r * 7, y - 11); g.lineTo(x0 + r * 7 + 1, y + 11); }
+        else { g.moveTo(x0 - 4, y + 8); g.lineTo(x0 + 26, y - 8); }
+        g.stroke();
+      }
+    });
+    texLav.needsUpdate = true;
+  }
+  scriviLavagna();
+  const lavagna = new THREE.Group();
+  const matCav = new THREE.MeshStandardMaterial({ color: '#7a5233', roughness: 0.8 });
+  const tavolaL = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.5, 0.03), [matCav, matCav, matCav, matCav, matCav,
+    new THREE.MeshStandardMaterial({ map: texLav, roughness: 0.95 })]);
+  tavolaL.position.y = 1.15; tavolaL.rotation.x = -0.12;
+  lavagna.add(tavolaL);
+  for (const [x, rz] of [[-0.25, 0.08], [0.25, -0.08]]) {
+    const gamba = new THREE.Mesh(new THREE.BoxGeometry(0.035, 1.45, 0.035), matCav);
+    gamba.position.set(x, 0.72, 0.05); gamba.rotation.z = rz; gamba.rotation.x = -0.12; lavagna.add(gamba);
+  }
+  const dietro = new THREE.Mesh(new THREE.BoxGeometry(0.035, 1.4, 0.035), matCav);
+  dietro.position.set(0, 0.68, 0.32); dietro.rotation.x = 0.3; lavagna.add(dietro);
+  lavagna.position.set(-1.3, yPavimento, -0.25);
+  lavagna.rotation.y = -1.33; // rivolta verso la pista e la zona di lancio
+  gruppo.add(lavagna);
+  let firmaLav = '';
+
   const tabellone = tabEsistente ?? creaTabellone({ larghezza: 4.6, altezza: 2.0 });
   // il pubblico reagisce alle animazioni del tabellone
   const REAZIONI = { perfetto: 'esulta', fascia3: 'esulta', wow: 'esulta', vittoria: 'esulta', carambola: 'esulta',
     cappotto: 'esulta', campione: 'esulta', scontro: 'applaude', bocciata: 'applaude', rimbalzo: 'applaude', sponda: 'applaude',
     sorpasso: 'applaude', matchPoint: 'applaude' };
+  const GRANDI = ['fascia3', 'wow', 'perfetto', 'jackpot', 'vittoria', 'campione', 'cappotto'];
+  let ultimaFesta = -9, orologio = 0;
+  function festaTribune(k = 1) { if (orologio - ultimaFesta < 1) return; ultimaFesta = orologio; spara(k); flash(30); }
   tabellone.suEvento = (e) => {
     const r = REAZIONI[e.tipo];
     const k = Math.max(0.4, Math.min(1, e.intensita ?? 0.8));
     if (r === 'esulta') pubblico.esulta(k); else if (r === 'applaude') pubblico.applaude(k);
+    if (r) flash(r === 'esulta' ? 24 : 10);
+    if (GRANDI.includes(e.tipo)) festaTribune(k);
   };
 
   // formato dati del gameplay (docs/gioco.md, "Tabellone luminoso")
@@ -326,6 +499,8 @@ export function creaArena(radice, PISTA, { renderer = null, yPavimento, qualita 
     // quanti tappi ha ciascuno in tutto: il massimo dei "rimasti" visti nella mano (o g.totale se arriva)
     if (d.manche === 1 || d.manche == null) maxTappi = 0;
     for (const g of d.giocatori ?? []) if (Number.isFinite(g.rimasti)) maxTappi = Math.max(maxTappi, g.rimasti, g.totale ?? 0);
+    const firma = (d.giocatori ?? []).map((g) => `${g.nome}:${g.punti ?? 0}`).join('|');
+    if (firma !== firmaLav) { firmaLav = firma; scriviLavagna(d.giocatori ?? []); }
     const righe = (d.giocatori ?? []).map((g) => ({
       nome: g.nome, bandiera: faccia(g.set, g.stato), punti: g.punti ?? 0, evidenzia: !!g.attivo,
       rimasti: g.rimasti, totale: g.totale ?? maxTappi,
@@ -388,7 +563,9 @@ export function creaArena(radice, PISTA, { renderer = null, yPavimento, qualita 
   return {
     gruppo, pubblico, tabellone, torri, tema: T.id,
     ambienteMappa: envRT?.texture ?? null,
-    aggiorna(dt) { pubblico.aggiorna(dt); tabellone.anima(dt); torri.aggiorna(dt); deco.aggiorna?.(dt); },
+    aggiorna(dt) { orologio += dt; pubblico.aggiorna(dt); tabellone.anima(dt); torri.aggiorna(dt); deco.aggiorna?.(dt); aggiornaEffettiPubblico(dt); },
+    /** Coriandoli dalle tribune e flash (colpi da 3, vittorie); non più di una volta al secondo. */
+    festa: festaTribune, flash,
     /** Libera tutto tranne il tabellone, che passa all'arena successiva. */
     distruggi() {
       envRT?.dispose();

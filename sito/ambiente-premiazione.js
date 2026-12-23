@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 
 let modTappi = null;
-const caricaTappi = import('./tappi.js').then((m) => (modTappi = m)).catch(() => null);
+export const caricaTappi = import('./tappi.js').then((m) => (modTappi = m)).catch(() => null);
 
 const ORO = '#e8b923', ARGENTO = '#c9d1d9', BRONZO = '#c7773a';
 const COLORI_FUOCHI = ['#ff3b2f', '#ffe14a', '#3dff6e', '#4fb6ff', '#d07bff', '#ffffff', '#ff9a1f'];
@@ -54,7 +54,7 @@ function canvasBandiera(g) {
   return c;
 }
 
-function creaTappoGigante(g, raggio) {
+export function creaTappoGigante(g, raggio) {
   let t = null;
   try {
     const set = g?.set ?? 'stati', el = g?.stato ?? g?.elemento ?? 'IT';

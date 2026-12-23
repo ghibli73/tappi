@@ -134,6 +134,52 @@ const CSS = `
 .cmp .tabellone .lato img.ban.tp{width:22px;height:22px}.cmp .tabellone .match.oro img.ban.tp{width:48px;height:48px}
 .cmp-strato{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-start;justify-content:center;padding:max(12px,env(safe-area-inset-top)) 12px 12px;overflow:auto;background:radial-gradient(120% 70% at 50% 0%,#2a86c2,#0e5a8a 45%,#083a5c)}
 .cmp-strato>.cmp{background:#fffaf0;border-radius:22px;padding:20px 16px;width:min(560px,100%);box-shadow:0 10px 40px #0005;margin:auto 0}
+/* ---- stile "latta smaltata da bar anni '60" (variabili di index.html, con riserve) ---- */
+.cmp,.cmp-strato{--l-crema:var(--latta-crema,#f6edd6);--l-crema2:var(--latta-crema2,#efe0bd);--l-rosso:var(--latta-rosso,#c8221d);
+  --l-rosso-scuro:var(--latta-rosso-scuro,#7e1411);--l-blu:var(--latta-blu,#0d4f7a);--l-nero:var(--latta-nero,#1d1a17);--l-oro:var(--latta-oro,#e9b44c);
+  --c-rosso:var(--l-rosso);--c-ink:var(--l-nero);--c-mare:var(--l-blu);--c-riga:#c9b88d}
+.cmp-strato{background:var(--grana,none),var(--venature,none),
+  repeating-linear-gradient(90deg,#0000 0 calc(25% - 3px),#3a220f99 calc(25% - 3px) 25%),
+  linear-gradient(90deg,#b98450,#c99561 18%,#ad7744 33%,#c48d58 52%,#b17b47 70%,#c99662 86%,#b07a46);
+  background-size:300px 300px,400px 800px,100% 100%,100% 100%;box-shadow:inset 0 0 120px #2a160acc}
+.cmp-strato>.cmp{background:
+  radial-gradient(circle at 14px 14px,#fff 0 1.5px,#8f877a 2.5px,#5b554b 4.5px,#0000 5px),
+  radial-gradient(circle at calc(100% - 14px) 14px,#fff 0 1.5px,#8f877a 2.5px,#5b554b 4.5px,#0000 5px),
+  radial-gradient(circle at 14px calc(100% - 14px),#fff 0 1.5px,#8f877a 2.5px,#5b554b 4.5px,#0000 5px),
+  radial-gradient(circle at calc(100% - 14px) calc(100% - 14px),#fff 0 1.5px,#8f877a 2.5px,#5b554b 4.5px,#0000 5px),
+  var(--grana,none),linear-gradient(160deg,#fbf5e4 0,var(--l-crema) 45%,var(--l-crema2) 100%);
+  background-attachment:local;border:5px solid var(--l-rosso);border-radius:20px;
+  box-shadow:inset 0 0 0 3px var(--l-crema),inset 0 0 0 5px #b8955a,0 3px 0 var(--l-rosso-scuro),0 14px 34px #0007;padding:24px 20px}
+.cmp h2{color:var(--l-rosso);text-shadow:0 2px 0 #fff,0 3px 0 #0002;letter-spacing:.5px}
+.cmp h3{color:var(--l-blu);font-size:20px;letter-spacing:.3px}
+.cmp button{background:linear-gradient(180deg,#e4433d 0,var(--l-rosso) 55%,#a91a16 100%);box-shadow:inset 0 0 0 2px #ffffff55,inset 0 2px 0 #ffffff66,0 4px 0 var(--l-rosso-scuro),0 6px 10px #0003;text-shadow:0 1px 0 #0005;letter-spacing:.2px;border:0}
+.cmp button:active{box-shadow:inset 0 0 0 2px #ffffff55,0 1px 0 var(--l-rosso-scuro)}
+.cmp button.sec{background:linear-gradient(180deg,#fffaf0,#efe3c6);color:var(--l-nero);text-shadow:none;border:0;box-shadow:inset 0 0 0 2px var(--l-nero),0 4px 0 #8a7a55,0 6px 10px #0002}
+.cmp button.sec:active{box-shadow:inset 0 0 0 2px var(--l-nero),0 1px 0 #8a7a55}
+.cmp button.grande{background:linear-gradient(180deg,#e94a42,var(--l-rosso) 60%,#9f1813);box-shadow:inset 0 0 0 3px #fff6de,inset 0 0 0 6px var(--l-rosso),0 6px 0 var(--l-rosso-scuro),0 12px 20px #0006;letter-spacing:2px}
+.cmp button.link{background:none;box-shadow:none;text-shadow:none;color:var(--l-blu)}
+.cmp button:disabled{filter:saturate(.4);opacity:.7}
+.cmp select,.cmp input[type=text]{border:2px solid var(--l-nero);background:#fffdf6;box-shadow:inset 0 2px 0 #0000000d}
+.cmp .carta,.cmp .formato,.cmp .set{background:var(--grana,none),linear-gradient(160deg,#fffdf6,#f8efd9);border:0;
+  box-shadow:inset 0 0 0 2px var(--l-blu),0 3px 0 #8a7a55}
+.cmp .set[aria-pressed=true],.cmp .formato[aria-pressed=true]{background:var(--grana,none),linear-gradient(160deg,#fff6ea,#fbe3d2);box-shadow:inset 0 0 0 3px var(--l-rosso),0 3px 0 var(--l-rosso-scuro)}
+.cmp .schede button{background:linear-gradient(180deg,#fffaf0,#efe3c6);color:var(--l-nero);text-shadow:none;border:0;box-shadow:inset 0 0 0 2px var(--l-nero),0 4px 0 #8a7a55}
+.cmp .schede button[aria-selected=true]{background:linear-gradient(180deg,#2a2622,var(--l-nero));color:var(--l-oro);box-shadow:inset 0 0 0 2px var(--l-oro),0 4px 0 #000}
+.cmp table{background:#fffdf6;border:2px solid var(--l-nero);border-radius:14px}
+.cmp th{font:400 15px "Lilita One",sans-serif;color:var(--l-blu);letter-spacing:.4px;border-bottom:2px solid var(--l-nero)}
+.cmp td{border-bottom:1px dashed #c9b88d}
+.cmp tr.io{background:#fbecc0}
+.cmp .avviso{background:var(--l-nero);color:var(--l-oro);box-shadow:inset 0 0 0 2px var(--l-oro);font-family:"Lilita One",sans-serif;font-weight:400;letter-spacing:.5px}
+.cmp .vs .x{color:var(--l-rosso);text-shadow:0 2px 0 #fff}
+.cmp .barra{background:#e3d3ad;box-shadow:inset 0 0 0 1px #0002}.cmp .barra div{background:linear-gradient(90deg,var(--l-rosso),#e4433d)}
+.cmp .podio>div{background:#fffdf6;border:0;box-shadow:inset 0 0 0 2px var(--l-blu),0 3px 0 #8a7a55}
+.cmp .podio>.p1{background:linear-gradient(160deg,#fff4cf,#f3d98d);box-shadow:inset 0 0 0 3px var(--l-oro),0 3px 0 #8a6a25}
+.cmp .tabellone .match{background:#fffdf6;border:2px solid var(--l-nero)}
+.cmp .tabellone .match.mio{border-color:var(--l-rosso)}
+.cmp .tabellone .match.oro{background:linear-gradient(160deg,#fff4cf,#f3d98d);border-color:var(--l-oro)}
+.cmp .tabellone .coppia:not(.sola)::after,.cmp .tabellone .coppia:not(.sola)::before{border-color:#8a7a55}
+.cmp .ris.io,.cmp .tabellone .lato.io{background:#fbecc0}
+
 `;
 function stile() {
   if (typeof document === 'undefined' || document.getElementById('cmp-stile')) return;

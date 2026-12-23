@@ -16,7 +16,11 @@ const cache = new Map();
 
 export function caricaIndice() {
   if (indice) return Promise.resolve(indice);
-  if (!inCarica) inCarica = fetch(new URL('index.json', BASE)).then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((j) => (indice = j));
+  // l'indice sta dentro partiture.json (__indice), per risparmiare un file; index.json resta come ripiego
+  if (!inCarica) inCarica = fetch(new URL('partiture.json', BASE)).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+    .then((tutte) => { if (tutte?.__indice) { cache.set('*', Promise.resolve(tutte)); return tutte.__indice; }
+      return fetch(new URL('index.json', BASE)).then((r) => (r.ok ? r.json() : {})).catch(() => ({})); })
+    .then((j) => (indice = j));
   return inCarica;
 }
 export const haInno = (codice) => !!(indice && codice && indice[codice]);

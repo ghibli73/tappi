@@ -126,6 +126,27 @@ export function posa() {
   legno(t, 0.18); metallo(t + 0.004, 0.12, 0.03, 2900);
 }
 
+// "psst" della bottiglia che si apre e il tappo che salta via
+function suonaStappo(t) {
+  burst({ t, dur: 0.38, tipo: 'highpass', freq: 2600, q: 0.5, vol: 0.32 });
+  burst({ t: t + 0.02, dur: 0.12, tipo: 'bandpass', freq: 900, q: 1.2, vol: 0.35 });
+  tono({ t, f0: 520, f1: 180, dur: 0.09, vol: 0.4, tipo: 'sine' });
+  metallo(t + 0.05, 0.3, 0.12, 3300);
+}
+// tappo che rotola sul legno: tic sempre più fitti e piano
+function suonaRotola(t, dur = 1.2) {
+  let x = 0, passo = 0.09;
+  while (x < dur) { const k = 1 - x / dur; legno(t + x, 0.08 + 0.12 * k); metallo(t + x + 0.003, 0.05 * k, 0.02, 2700 + Math.random() * 400); x += passo; passo *= 0.93; if (passo < 0.025) passo = 0.025; }
+}
+/** Suoni delle transizioni fra schermate: 'rotola' (tappo che attraversa), 'elastico' (scatto), 'fruscio'. */
+export function transizione(tipo = 'rotola') {
+  if (!pronto()) return;
+  const t = ctx.currentTime + 0.01;
+  if (tipo === 'rotola') suonaRotola(t, 0.55);
+  else if (tipo === 'elastico') { burst({ t, dur: 0.05, tipo: 'bandpass', freq: 1800, q: 0.8, vol: 0.4 }); tono({ t, f0: 190, f1: 70, dur: 0.22, vol: 0.35, tipo: 'triangle' }); tono({ t: t + 0.01, f0: 95, f1: 60, dur: 0.3, vol: 0.18, tipo: 'sawtooth' }); }
+  else burst({ t, dur: 0.3, tipo: 'bandpass', freq: 700, q: 0.6, vol: 0.25 });
+}
+
 /** Tappo che cade fuori dalla tavola. */
 export function caduta() {
   if (!pronto()) return;
@@ -421,6 +442,9 @@ export function musicaIntro() {
       else if (nome === 'luci') { for (let i = 0; i < 4; i++) clac(t + i * 0.12, 0.2); }
       else if (nome === 'pista') osc(t, { f0: 300, f1: 1400, dur: 0.6, vol: 0.06, tipo: 'triangle' });
       else if (nome === 'arrivo') folla(t, 1.8, 0.16, { boato: 0.5 });
+      else if (nome === 'stappo') suonaStappo(t);
+      else if (nome === 'rotola') suonaRotola(t, 1.3);
+      else if (nome === 'logo') { knocker(t, 0.5); [1318.5, 1568, 2093].forEach((f, i) => campana(t + 0.05 + i * 0.07, f, 0.08, 1)); }
     },
     ferma() {
       if (fermata) return; fermata = true;

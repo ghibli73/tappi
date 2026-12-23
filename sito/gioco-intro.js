@@ -74,7 +74,7 @@ const CSS = `
  * @param {()=>void} [o.sblocca]    altri sblocchi al primo tocco (voce)
  * @returns {Promise<void>}          risolta quando si arriva al menu
  */
-export function avviaIntro({ radice = document.body, icona, amb, vista, suoni, sblocca }) {
+export function avviaIntro({ radice = document.body, icona, amb, vista, suoni, sblocca, breve = false }) {
   if (!document.getElementById('intro-css')) { const st = document.createElement('style'); st.id = 'intro-css'; st.textContent = CSS; document.head.append(st); }
   const el = document.createElement('div');
   el.id = 'intro';
@@ -126,10 +126,11 @@ export function avviaIntro({ radice = document.body, icona, amb, vista, suoni, s
         if (fase !== 'volo') return;
         try { musica = suoni?.musicaIntro?.(); } catch (e) { console.error(e); }
         const cue = (n) => { try { musica?.cue(n); } catch {} };
-        const durata = 7000;
+        // dalla seconda volta l'intro 3D è corta (~3,5 s)
+        const durata = breve ? 3500 : 7000;
         if (typeof amb?.intro === 'function') {
           try {
-            volo = amb.intro({ durata, cue });
+            volo = amb.intro({ durata, breve, cue });
             Promise.resolve(volo?.then ? volo : volo?.fatto).then(() => { if (fase === 'volo') fine(); }).catch(() => {});
           } catch (e) { console.error(e); volo = null; }
         }

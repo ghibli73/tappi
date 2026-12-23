@@ -121,6 +121,61 @@ td.n,th.n{text-align:right}
 .piccolo.chiaro{color:#cfe8f7;text-align:center}
 h2{letter-spacing:.3px}
 .scheda p{font-size:17px;line-height:1.5}
+
+/* ==== stile unico: latta smaltata e insegne da bar anni '60 (thread gameplay) ==== */
+:root{--latta-crema:#f6edd6;--latta-crema2:#efe0bd;--latta-rosso:#c8221d;--latta-rosso-scuro:#7e1411;--latta-blu:#0d4f7a;--latta-nero:#1d1a17;--latta-oro:#e9b44c;--latta-ferro:#b9b2a2;
+  --legno:#b7804a;--legno-scuro:#6b4224;
+  --grana:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --venature:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='800'%3E%3Cfilter id='v'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .32' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .25 0 0 0 0 .13 0 0 0 0 .05 0 0 0 1.4 -.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23v)'/%3E%3C/svg%3E")}
+/* pannelli: insegna di latta smaltata con bordo, filetto e ribattini */
+.scheda{background:
+    radial-gradient(circle at 14px 14px,#fff 0 1.5px,#8f877a 2.5px,#5b554b 4.5px,#0000 5px),
+    radial-gradient(circle at calc(100% - 14px) 14px,#fff 0 1.5px,#8f877a 2.5px,#5b554b 4.5px,#0000 5px),
+    radial-gradient(circle at 14px calc(100% - 14px),#fff 0 1.5px,#8f877a 2.5px,#5b554b 4.5px,#0000 5px),
+    radial-gradient(circle at calc(100% - 14px) calc(100% - 14px),#fff 0 1.5px,#8f877a 2.5px,#5b554b 4.5px,#0000 5px),
+    var(--grana),linear-gradient(160deg,#fbf5e4 0,var(--latta-crema) 45%,var(--latta-crema2) 100%);
+  background-attachment:local;border:5px solid var(--latta-rosso);border-radius:20px;
+  box-shadow:inset 0 0 0 3px var(--latta-crema),inset 0 0 0 5px #b8955a,0 3px 0 var(--latta-rosso-scuro),0 14px 34px #0007;padding:24px 22px}
+.strato:not([hidden])>.scheda{animation:insegnaEntra .5s cubic-bezier(.2,1.3,.4,1) both;transform-origin:50% -40px}
+@keyframes insegnaEntra{0%{opacity:0;transform:translateY(-36px) rotate(-5deg)}60%{opacity:1;transform:translateY(4px) rotate(1.5deg)}100%{transform:none}}
+.scheda h2{color:var(--latta-rosso);text-shadow:0 2px 0 #fff,0 3px 0 #0002;letter-spacing:.5px}
+.scheda h3{font:400 20px "Lilita One",sans-serif;color:var(--latta-blu);letter-spacing:.3px}
+/* pulsanti: smalto rosso con filetto bianco, secondari crema con bordo nero */
+#gioco button{background:linear-gradient(180deg,#e4433d 0,var(--latta-rosso) 55%,#a91a16 100%);box-shadow:inset 0 0 0 2px #ffffff55,inset 0 2px 0 #ffffff66,0 4px 0 var(--latta-rosso-scuro),0 6px 10px #0003;text-shadow:0 1px 0 #0005;letter-spacing:.2px}
+#gioco button:active{box-shadow:inset 0 0 0 2px #ffffff55,0 1px 0 var(--latta-rosso-scuro)}
+#gioco button.sec{background:linear-gradient(180deg,#fffaf0,#efe3c6);color:var(--latta-nero);text-shadow:none;box-shadow:inset 0 0 0 2px var(--latta-nero),0 4px 0 #8a7a55,0 6px 10px #0002}
+#gioco button.sec:active{box-shadow:inset 0 0 0 2px var(--latta-nero),0 1px 0 #8a7a55}
+#gioco button:disabled{filter:saturate(.4);opacity:.7}
+#gioco select,#gioco input,#gioco textarea{border:2px solid var(--latta-nero);background:#fffdf6;box-shadow:inset 0 2px 0 #0000000d}
+table th{font:400 15px "Lilita One",sans-serif;color:var(--latta-blu);letter-spacing:.4px;border-bottom:2px solid var(--latta-nero)}
+td,th{border-bottom:1px dashed #c9b88d}
+/* menu appoggiato sulla tavola di legno */
+#menu{background:var(--grana),var(--venature),
+  repeating-linear-gradient(90deg,#0000 0 calc(25% - 3px),#3a220f99 calc(25% - 3px) 25%),
+  linear-gradient(90deg,#b98450,#c99561 18%,#ad7744 33%,#c48d58 52%,#b17b47 70%,#c99662 86%,#b07a46);
+  background-size:300px 300px,400px 800px,100% 100%,100% 100%;box-shadow:inset 0 0 120px #2a160acc}
+#menu .tappi-sparsi{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+#menu .tappi-sparsi img{position:absolute;translate:-50% -50%;filter:drop-shadow(0 4px 3px #0007);opacity:.95}
+#menu .home,#menu .setup{position:relative;z-index:1}
+#menu h1{color:#fff6de;text-shadow:0 3px 0 var(--latta-rosso),0 6px 0 var(--latta-rosso-scuro),0 12px 18px #0008;-webkit-text-stroke:1px #7e141133}
+#menu .motto{display:inline-block;background:var(--latta-nero);color:var(--latta-oro);padding:3px 14px;border-radius:6px;font:400 15px "Lilita One",sans-serif;letter-spacing:1.5px;text-transform:uppercase;box-shadow:inset 0 0 0 2px var(--latta-oro),0 3px 6px #0006;margin-top:8px}
+#gioco .sfida,#gioco button.tile{background:var(--grana),linear-gradient(160deg,#fbf5e4,var(--latta-crema2));color:var(--latta-nero);text-shadow:none;
+  box-shadow:inset 0 0 0 3px var(--latta-crema),inset 0 0 0 5px var(--latta-blu),0 4px 0 #3d2511,0 8px 14px #0005;border-radius:16px}
+#gioco button.tile{font-weight:800}
+#gioco button.tile:active,#gioco .sfida:active{transform:translateY(2px) rotate(-.5deg)}
+.tile .ico img{display:block;width:46px;height:46px;filter:drop-shadow(0 3px 2px #0005);transition:transform .25s}
+#gioco button.tile:hover .ico img,#gioco button.tile:focus-visible .ico img{transform:rotate(-25deg)}
+#gioco button.grande{background:linear-gradient(180deg,#e94a42,var(--latta-rosso) 60%,#9f1813);box-shadow:inset 0 0 0 3px #fff6de,inset 0 0 0 6px var(--latta-rosso),0 6px 0 var(--latta-rosso-scuro),0 12px 20px #0006;letter-spacing:2px}
+#gioco button.ico-btn{background:radial-gradient(circle at 35% 30%,#fffaf0,#d9ccab);color:var(--latta-nero);box-shadow:inset 0 0 0 2px var(--latta-nero),0 3px 0 #3d2511;text-shadow:none}
+#menu .piccolo.chiaro{color:#fff3d6;text-shadow:0 1px 2px #000a}
+/* HUD e scritte in gioco */
+.pillola{background:var(--grana),linear-gradient(#fffaf0,var(--latta-crema2));box-shadow:inset 0 0 0 2px var(--latta-nero),0 2px 4px #0004;color:var(--latta-nero)}
+#avviso{background:var(--grana),linear-gradient(#174f7a,#0b3554);border:3px solid var(--latta-crema);box-shadow:0 0 0 3px var(--latta-blu),0 10px 24px #0008;font-family:"Lilita One",sans-serif;font-weight:400;letter-spacing:.5px;color:#fff6de}
+#elastici button{border-radius:12px}
+#elastici button.sec{box-shadow:inset 0 0 0 2px var(--latta-nero),0 3px 0 #8a7a55}
+#turno{font-size:clamp(22px,6vw,28px);letter-spacing:.5px;text-shadow:0 2px 0 var(--latta-rosso-scuro),0 4px 8px #000b}
+.etichetta{background:var(--latta-crema);box-shadow:inset 0 0 0 1.5px var(--latta-nero),0 2px 6px #0005}
+.etichetta.primo{background:var(--latta-oro)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 #avvio{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
   background:radial-gradient(70% 45% at 50% 42%,#7a1418 0,#3a0a14 38%,#120614 70%,#05030a 100%);color:#ffe9c2;font:800 16px Nunito,sans-serif;transition:opacity .35s}

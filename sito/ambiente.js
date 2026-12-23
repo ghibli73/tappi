@@ -12,7 +12,7 @@ import { creaLogo3D, creaParticelle } from './ambiente-intro.js';
 import { generaTavola } from './ambiente-tavola.js';
 export { FASCE_PUNTI } from './ambiente-tavola.js';
 import { creaEffetti } from './ambiente-effetti.js';
-import { creaPremiazione } from './ambiente-premiazione.js';
+import { creaPremiazione, creaTappoGigante, caricaTappi } from './ambiente-premiazione.js';
 
 // ---------------------------------------------------------------------------
 // Dimensioni (metri)
@@ -697,70 +697,181 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
 
   impostaVista(VISTE[vista] ? vista : 'lancio', { istantanea: true });
 
-  // --- intro dell'app: volo di camera continuo -------------------------------
-  // mare e spiaggia dall'alto → passata radente sugli spalti → tabellone (logo) → giù lungo la pista → vista 'lancio'
+  // --- intro dell'app ------------------------------------------------------------
+  // Completa (~7 s): un tappo salta da una bottiglia sulla tavola ('stappo'), rotola sul legno fino al muro ('rotola'),
+  // rimbalza sulla gomma e crescendo diventa il tappo-logo ('logo') che vola in cima al tabellone ('tabellone'),
+  // torri faro e fuochi ('luci'), poi la camera scende lungo la pista ('pista') fino alla vista 'lancio' ('arrivo').
+  // Breve (~3,5 s, breve: true): il logo cade sul tabellone che si accende, poi giù alla vista 'lancio'.
   let introAtt = null;
-  function intro({ durata = 7000, cue } = {}) {
+  const R_TAPPO = 0.016;
+  function intro({ durata, breve = false, cue } = {}) {
     if (introAtt) chiudiIntro(true);
-    const D = Math.max(2, durata / 1000);
+    const D = Math.max(breve ? 2 : 4, (durata ?? (breve ? 3500 : 7000)) / 1000);
     const L = PISTA.zMuro;
-    // vista sul tabellone adatta allo schermo (anche in verticale), calcolata come la vista 'tabellone'
     let pT, gT;
     if (calcolaVistaTabellone()) { pT = cam.posObiettivo.clone(); gT = cam.guardaObiettivo.clone(); }
     else { pT = new THREE.Vector3(0, 1.6, L - 2.5); gT = new THREE.Vector3(0, 1.4, L + 6); }
     const vl = VISTE.lancio;
-    const K = [ // [frazione del tempo, posizione, punto guardato]
-      [0.00, [11, 12.5, L + 32], [4.6, 9.6, L + 23]],
-      [0.12, [6.2, 7.2, L + 16], [4.6, 5.2, L + 9]],
-      [0.24, [-1.3, 1.9, L + 3], [-4.5, 0.9, L + 1.5]],
-      [0.36, [-1.3, 1.6, -0.6], [-4.5, 0.9, -2.4]],
-      [0.47, [-0.6, 2.0, -2.6], [0, gT.y * 0.85, gT.z]],
-      [0.62, pT.toArray().map((v, i) => i === 2 ? v - 1.5 : v), gT.toArray()],
-      [0.79, pT.toArray(), gT.toArray()],
-      [0.90, [0, 0.95, L * 0.55], [0, 0.05, L + 0.2]],
-      [1.00, vl.pos, vl.guarda],
-    ];
-    const curvaP = new THREE.CatmullRomCurve3(K.map((k) => new THREE.Vector3(...k[1])), false, 'centripetal');
-    const curvaG = new THREE.CatmullRomCurve3(K.map((k) => new THREE.Vector3(...k[2])), false, 'centripetal');
-    const momenti = [['pubblico', 0.24], ['tabellone', 0.46], ['luci', 0.56], ['pista', 0.79], ['arrivo', 1]];
     let risolvi;
     const promessa = new Promise((r) => { risolvi = r; });
-    // volo del tappo-logo: dal cielo sopra il mare, sopra gli spalti, fino in cima al tabellone
-    const cresta = posizioneCresta(new THREE.Vector3());
-    const curvaLogo = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(5, 10, L + 24), new THREE.Vector3(5, 5.5, L + 10), new THREE.Vector3(-3.2, 3.4, L + 2.5),
-      new THREE.Vector3(-2.6, 3.3, -1.5), new THREE.Vector3(-0.6, 4.6, L + 2), cresta,
-    ], false, 'centripetal');
-    const fuochi = [0.57, 0.62, 0.67, 0.72, 0.77].map((x) => x * D);
-    introAtt = { t: 0, D, K, curvaP, curvaG, momenti, iM: 0, cue, risolvi, curvaLogo, fuochi, atterrato: false };
-    ar?.torri?.spegni();
+    const a = introAtt = { t: 0, D, breve, cue, risolvi, iM: 0, pT, gT, cresta: posizioneCresta(new THREE.Vector3()) };
+    if (breve) {
+      a.momenti = [['logo', 0], ['tabellone', 0.3], ['arrivo', 1]];
+      a.fuochi = [0.33, 0.45].map((x) => x * D);
+      a.K = [[0.55, pT.toArray(), gT.toArray()], [0.8, [0, 0.95, L * 0.55], [0, 0.05, L + 0.2]], [1, vl.pos, vl.guarda]];
+    } else {
+      // bottiglia sulla tavola, poco oltre la linea di lancio
+      a.bottiglia = creaBottiglia();
+      a.bottiglia.position.set(0, 0, 0.5);
+      gruppoSegni.add(a.bottiglia);
+      a.tPop = 0.064 * D;
+      a.tVolo = 0.5;                                  // volo del tappo (secondi veri)
+      a.tMuro = 0.30 * D;
+      a.z1 = 0.5 + 0.55 * a.tVolo;                    // dove atterra
+      const T = Math.max(0.4, a.tMuro - a.tPop - a.tVolo), d = L - R_TAPPO - a.z1, vEnd = 1.1;
+      a.v0 = Math.max(vEnd, 2 * d / T - vEnd); a.dec = (a.v0 - vEnd) / T; a.Troll = T;
+      a.momenti = [['stappo', a.tPop / D], ['rotola', (a.tPop + a.tVolo) / D], ['logo', 0.3], ['pubblico', 0.38],
+        ['tabellone', 0.46], ['luci', 0.56], ['pista', 0.79], ['arrivo', 1]];
+      a.fuochi = [0.57, 0.62, 0.67, 0.72, 0.77].map((x) => x * D);
+      // la camera, dopo aver seguito il tappo fino al muro, sale verso il tabellone
+      const muro = new THREE.Vector3(0, R_TAPPO, L - R_TAPPO);
+      a.K = [
+        [0.30, [muro.x + 0.16, 0.09, muro.z - 0.42], [0, 0.05, L + 0.3]],
+        [0.38, [0.25, 0.75, L - 1.1], [0, 1.6, L + 4]],
+        [0.48, pT.toArray().map((v, k) => (k === 2 ? v - 2.6 : v)), gT.toArray()],
+        [0.62, pT.toArray().map((v, k) => (k === 2 ? v - 1.5 : v)), gT.toArray()],
+        [0.79, pT.toArray(), gT.toArray()],
+        [0.90, [0, 0.95, L * 0.55], [0, 0.05, L + 0.2]],
+        [1.00, vl.pos, vl.guarda],
+      ];
+      a.curvaLogo = new THREE.CatmullRomCurve3([muro.clone(), new THREE.Vector3(0, 0.9, L + 0.6), new THREE.Vector3(0.4, 2.9, L + 3.6), a.cresta],
+        false, 'centripetal');
+    }
+    a.curvaP = new THREE.CatmullRomCurve3(a.K.map((k) => new THREE.Vector3(...k[1])), false, 'centripetal');
+    a.curvaG = new THREE.CatmullRomCurve3(a.K.map((k) => new THREE.Vector3(...k[2])), false, 'centripetal');
+    if (breve) ar?.torri?.accendi({ intervallo: 0 }); else ar?.torri?.spegni();
     ar?.pubblico?.calma?.();
     ar?.tabellone?.interrompi?.();
     cam.modalita = 'intro';
-    // dall'alto si vede lontano: allargo il piano di taglio della camera per la durata dell'intro
-    if (camera && camera.far < 160) { introAtt.far = camera.far; camera.far = 160; camera.updateProjectionMatrix(); }
-    posaIntro(0);
+    if (camera && camera.far < 160) { a.far = camera.far; camera.far = 160; camera.updateProjectionMatrix(); }
+    aggiornaIntro(0);
     promessa.salta = salta;
     return promessa;
   }
-  function posaIntro(f) {
-    const { K, curvaP, curvaG } = introAtt;
-    // tempo → indice dei fotogrammi chiave (lineare a tratti), frenata morbida nell'ultimo tratto
+
+  function creaBottiglia() {
+    const g = new THREE.Group();
+    const profilo = [[0, 0], [0.031, 0], [0.033, 0.01], [0.033, 0.13], [0.03, 0.155], [0.015, 0.195], [0.013, 0.225], [0.015, 0.232], [0.012, 0.236], [0, 0.236]]
+      .map(([x, y]) => new THREE.Vector2(x, y));
+    const vetro = new THREE.MeshStandardMaterial({ color: '#4a2a0c', roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.88 });
+    const b = new THREE.Mesh(new THREE.LatheGeometry(profilo, 24), vetro);
+    b.castShadow = true;
+    g.add(b);
+    const et = document.createElement('canvas'); et.width = 256; et.height = 64;
+    const x = et.getContext('2d');
+    x.fillStyle = '#f2e6c8'; x.fillRect(0, 0, 256, 64); x.fillStyle = '#c8102e'; x.fillRect(0, 0, 256, 10); x.fillRect(0, 54, 256, 10);
+    x.font = 'bold 30px "Lilita One", Impact, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#c8102e';
+    x.fillText('TAPPI', 128, 33);
+    const tx = new THREE.CanvasTexture(et); tx.colorSpace = THREE.SRGBColorSpace;
+    const etichetta = new THREE.Mesh(new THREE.CylinderGeometry(0.0335, 0.0335, 0.06, 24, 1, true), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.7 }));
+    etichetta.position.y = 0.075;
+    g.add(etichetta);
+    return g;
+  }
+
+  // posa del tappo-logo e della camera all'istante t (s) dell'intro
+  const vA = new THREE.Vector3(), vB = new THREE.Vector3();
+  function posaIntro(a) {
+    const t = a.t, f = Math.min(1, t / a.D), s0 = R_TAPPO / 0.55;
+    const L = PISTA.zMuro;
+    if (a.breve) {
+      if (logo) {
+        const k = Math.min(1, f / 0.3);
+        logoARiposo(0);
+        if (k < 1) {
+          logo.gruppo.position.y += (1 - k * k) * 5;
+          logo.gruppo.rotation.set(0, (1 - k) * Math.PI * 4, 0);
+        } else {
+          const q = t - 0.3 * a.D;
+          logo.gruppo.position.y += Math.abs(Math.sin(q * 9)) * 0.4 * Math.exp(-q * 4);
+        }
+      }
+      posaCurva(a, Math.max(f, 0.55), f < 0.55);
+      return;
+    }
+    // 1) tappo sulla bottiglia, 2) volo, 3) rotola sul legno, 4) rimbalzo sul muro e volo da logo
+    let p = vA, rx = 0, ry = 0, rz = 0, scala = s0;
+    if (t < a.tPop) {
+      p.set(0, 0.236 + 0.004, 0.5); rx = Math.PI / 2;
+      p.y += t > a.tPop - 0.15 ? Math.sin(t * 90) * 0.0015 : 0; // trema un attimo prima di saltare
+    } else if (t < a.tPop + a.tVolo) {
+      const u = t - a.tPop;
+      const yf = R_TAPPO, y0 = 0.24, vy = (yf - y0 + 4.9 * a.tVolo * a.tVolo) / a.tVolo;
+      p.set(0, y0 + vy * u - 4.9 * u * u, 0.5 + 0.55 * u);
+      rx = Math.PI / 2 + u * 22; rz = u * 9;
+    } else if (t < a.tMuro) {
+      const u = t - a.tPop - a.tVolo;
+      const z = a.z1 + a.v0 * u - 0.5 * a.dec * u * u;
+      p.set(Math.sin(u * 5) * 0.01, R_TAPPO + Math.abs(Math.sin(u * 14)) * 0.004 * Math.exp(-u * 3), Math.min(z, L - R_TAPPO));
+      ry = Math.PI / 2; rx = (z - a.z1) / R_TAPPO; rz = Math.sin(u * 3) * 0.08;
+    } else if (logo) {
+      const u = Math.min(1, (f - 0.3) / 0.16);
+      a.curvaLogo.getPoint(ease(u), p);
+      scala = s0 + (1 - s0) * Math.pow(u, 0.8);
+      ry = (1 - u) * (1 - u) * Math.PI * 5; rz = Math.sin(u * Math.PI * 2) * 0.3;
+    }
+    if (logo) {
+      if (f < 0.46) {
+        logo.gruppo.position.copy(p);
+        logo.gruppo.rotation.set(rx, ry, rz);
+        logo.gruppo.scale.setScalar(scala);
+      } else {
+        const q = t - 0.46 * a.D;
+        logoARiposo(0);
+        logo.gruppo.position.y += Math.abs(Math.sin(q * 9)) * 0.5 * Math.exp(-q * 4);
+        const sq = 1 + 0.18 * Math.exp(-q * 6) * Math.sin(q * 30);
+        logo.gruppo.scale.set(sq, 2 - sq, 1);
+      }
+    }
+    // camera: primo piano sulla bottiglia, poi segue il tappo, poi la curva verso il tabellone
+    if (f < 0.3) {
+      const pMacro = vB.set(0.2, 0.17, 0.22), gMacro = new THREE.Vector3(0, 0.2, 0.5);
+      const cp = logo ? logo.gruppo.position : p;
+      const pSegui = new THREE.Vector3(cp.x + 0.16, 0.09, Math.max(cp.z - 0.42, 0.05));
+      const gSegui = new THREE.Vector3(cp.x, 0.03, cp.z + 0.35);
+      const k = ease((t - a.tPop) / (a.tVolo + 0.35));
+      cam.pos.lerpVectors(pMacro, pSegui, t < a.tPop ? 0 : k);
+      cam.guarda.lerpVectors(gMacro, gSegui, t < a.tPop ? 0 : k);
+      applicaCamera();
+    } else posaCurva(a, f, false);
+  }
+  function posaCurva(a, f, ferma) {
+    const { K, curvaP, curvaG } = a;
     let i = 0;
     while (i < K.length - 2 && f > K[i + 1][0]) i++;
-    let loc = (f - K[i][0]) / (K[i + 1][0] - K[i][0]);
-    if (i === K.length - 2) loc = 1 - Math.pow(1 - loc, 2.2);
+    let loc = ferma ? 0 : (f - K[i][0]) / (K[i + 1][0] - K[i][0]);
+    if (i === K.length - 2) loc = 1 - Math.pow(1 - Math.max(0, loc), 2.2);
     const u = Math.min(1, (i + Math.max(0, Math.min(1, loc))) / (K.length - 1));
     curvaP.getPoint(u, cam.pos);
     curvaG.getPoint(u, cam.guarda);
     applicaCamera();
   }
+  const ease = (x) => { x = Math.min(1, Math.max(0, x)); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
   function eseguiMomento(nome) {
     const a = introAtt;
-    if (nome === 'pubblico') ar?.pubblico?.esulta(1);
+    if (nome === 'stappo' && schiuma) {
+      // schiuma che esce dal collo della bottiglia (gocce piccole, la camera è vicina)
+      for (let k = 0; k < (qualita === 'bassa' ? 50 : 140); k++) {
+        vB.set((Math.random() - 0.5) * 0.35, 0.5 + Math.random() * 1.1, (Math.random() - 0.3) * 0.35);
+        schiuma.emetti(vA.set(0, 0.24, 0.5), vB, ['#f4e7c4', '#ffe9a8', '#ffffff'][k % 3], 0.5 + Math.random() * 0.5);
+      }
+    }
+    if (nome === 'logo' && scintille && logo && !a.breve) scintille.scoppio(logo.gruppo.position, { n: 50, velocita: 1.6, colori: ['#ffffff', '#ffe14a'], durata: 0.6 });
+    if (nome === 'pubblico') { ar?.pubblico?.esulta(1); ar?.flash?.(20); }
     if (nome === 'tabellone') {
-      ar?.tabellone?.intro?.((1 - 0.46) * a.D * 1000);
+      ar?.tabellone?.intro?.((1 - (a.breve ? 0.3 : 0.46)) * a.D * 1000);
       if (logo) scintille.scoppio(logo.gruppo.position, { n: qualita === 'bassa' ? 60 : 140, velocita: 3, colori: ['#ffe14a', '#ffffff', '#ff3b2f'], durata: 1.2 });
+      ar?.flash?.(25);
     }
     if (nome === 'luci') { ar?.torri?.accendi({ intervallo: Math.min(0.25, a.D * 0.025) }); ar?.pubblico?.applaude(1); }
     try { a.cue?.(nome); } catch (err) { console.warn('ambiente: cue intro', err); }
@@ -769,8 +880,14 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
     const a = introAtt;
     a.t += dt;
     const f = Math.min(1, a.t / a.D);
-    posaIntro(f);
-    volaLogo(a, f, dt);
+    posaIntro(a);
+    // scia di scintille dietro il logo in volo
+    if (logo && !a.breve && f > 0.3 && f < 0.46) {
+      for (let k = 0; k < (qualita === 'bassa' ? 2 : 5); k++) {
+        vB.set((Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6 + 0.2, (Math.random() - 0.5) * 0.6);
+        scintille.emetti(logo.gruppo.position, vB, ['#ffe14a', '#ffffff', '#ff9a1f', '#ff3b2f'][k % 4], 0.6 + Math.random() * 0.5);
+      }
+    }
     while (a.fuochi.length && a.t >= a.fuochi[0]) {
       a.fuochi.shift();
       const c = new THREE.Vector3((Math.random() - 0.5) * 6, 5.5 + Math.random() * 2.5, PISTA.zMuro + 10 + Math.random() * 3);
@@ -785,8 +902,12 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
     if (!a) return;
     introAtt = null;
     if (a.far && camera) { camera.far = a.far; camera.updateProjectionMatrix(); }
+    if (a.bottiglia) {
+      gruppoSegni.remove(a.bottiglia);
+      a.bottiglia.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
+    }
+    logoARiposo(0);
     if (saltata) {
-      logoARiposo(0);
       ar?.torri?.accendi({ intervallo: 0 });
       ar?.tabellone?.interrompi?.();
     }
@@ -796,12 +917,13 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
   /** Salta l'intro: camera subito in vista 'lancio', luci accese; la Promise si risolve con { saltata: true }. Nessuna cue. */
   function salta() { if (introAtt) chiudiIntro(true); }
   intro.salta = salta;
+  Object.defineProperty(intro, 'attiva', { get: () => !!introAtt });
 
-  // --- tappo-logo 3D: vola nell'intro e poi resta in cima al tabellone ------------
+  // --- tappo-logo 3D: nell'intro nasce dal tappo della bottiglia e poi resta in cima al tabellone --
   const logo = ar ? creaLogo3D(0.55) : null;
   const scintille = ar ? creaParticelle(radice, { max: qualita === 'bassa' ? 700 : 1600, dimensione: 0.22 }) : null;
+  const schiuma = ar ? creaParticelle(radice, { max: 160, dimensione: 0.01, gravita: 4, attrito: 2 }) : null;
   if (logo) radice.add(logo.gruppo);
-  const vLogo = new THREE.Vector3(), vTmp = new THREE.Vector3();
   function posizioneCresta(v) {
     if (!tabelloneUnico) return v.set(0, 4, PISTA.zMuro + 8);
     tabelloneUnico.gruppo.getWorldPosition(v);
@@ -815,30 +937,117 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
     logo.gruppo.scale.setScalar(1);
     logo.gruppo.rotation.set(0, Math.sin(tLogo * 0.7) * 0.28, 0);
   }
-  function volaLogo(a, f, dt) {
-    if (!logo) return;
-    const fA = 0.46;
-    if (f < fA) {
-      const u = f / fA;
-      a.curvaLogo.getPoint(u, vLogo);
-      logo.gruppo.position.copy(vLogo);
-      logo.gruppo.scale.setScalar(2.6 - 1.6 * Math.pow(u, 0.7));
-      logo.gruppo.rotation.set(0, (1 - u) * (1 - u) * Math.PI * 6, Math.sin(u * Math.PI * 3) * 0.35);
-      // scia di scintille
-      const n = qualita === 'bassa' ? 2 : 5;
-      for (let k = 0; k < n; k++) {
-        vTmp.set((Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6 + 0.2, (Math.random() - 0.5) * 0.6);
-        scintille.emetti(vLogo, vTmp, ['#ffe14a', '#ffffff', '#ff9a1f', '#ff3b2f'][k % 4], 0.6 + Math.random() * 0.5);
-      }
-    } else {
-      // atterraggio in cima al tabellone con un rimbalzo
-      const q = (f - fA) * a.D;
-      logoARiposo(dt);
-      logo.gruppo.position.y += Math.abs(Math.sin(q * 9)) * 0.5 * Math.exp(-q * 4);
-      const sq = 1 + 0.18 * Math.exp(-q * 6) * Math.sin(q * 30);
-      logo.gruppo.scale.set(sq, 2 - sq, 1);
+
+  // --- riflettore che segue il tappo in corsa -------------------------------------
+  const riflettore = new THREE.SpotLight('#fff4dc', 0, 5, Math.PI / 14, 0.65, 1.2);
+  riflettore.position.set(0, 2.4, 0);
+  riflettore.visible = qualita !== 'bassa';
+  radice.add(riflettore, riflettore.target);
+  let bersaglioLuce = null;
+  const vLuce = new THREE.Vector3();
+  function aggiornaRiflettore(dt) {
+    riflettore.visible = qualita !== 'bassa';
+    const b = bersaglioLuce ?? (cam.modalita === 'segui' ? cam.bersaglio : null);
+    let p = null;
+    if (b) p = typeof b === 'function' ? v3(b()) : b.position ? vLuce.copy(b.position) : v3(b);
+    const obiettivo = p ? 3.2 : 0;
+    riflettore.intensity += (obiettivo - riflettore.intensity) * (1 - Math.exp(-dt * (p ? 6 : 2.5)));
+    if (p) {
+      riflettore.target.position.lerp(p, 1 - Math.exp(-dt * 12));
+      riflettore.position.set(riflettore.target.position.x * 0.5, 2.4, riflettore.target.position.z - 0.7);
     }
   }
+
+  // --- presentazione dei giocatori prima della partita (come in TV) ------------------
+  let presAtt = null;
+  function presentazione({ giocatori = [], durata = 6000, cue, titolo } = {}) {
+    if (presAtt) chiudiPresentazione(true);
+    const g = giocatori.slice(0, 4);
+    let risolvi;
+    const promessa = new Promise((r) => { risolvi = r; });
+    promessa.salta = salta2;
+    if (!g.length || !ar) { risolvi({ saltata: true }); return promessa; }
+    if (introAtt) chiudiIntro(true);
+    const D = Math.max(3, durata / 1000), n = g.length, L = PISTA.zMuro;
+    const R = n <= 2 ? 0.115 : 0.07, passo = n <= 2 ? 0.28 : 0.15;
+    const a = presAtt = { t: 0, D, n, g, cue, risolvi, titolo, caps: [], fatti: new Set(), pronto: false };
+    ar.pubblico?.bandiere?.(g.map((x) => x.stato ?? x.bandiera).filter(Boolean));
+    ar.tabellone?.interrompi?.();
+    cam.modalita = 'presentazione';
+    a.slot = (D * 0.6) / n;
+    a.tVs = 0.1 * D + n * a.slot;
+    caricaTappi.then(() => {
+      if (presAtt !== a) return;
+      g.forEach((x, i) => {
+        const { gruppo, tappo } = creaTappoGigante({ set: x.set ?? 'stati', stato: x.stato ?? x.bandiera }, R);
+        const xC = (i - (n - 1) / 2) * passo;
+        gruppo.visible = false;
+        gruppoSegni.add(gruppo);
+        a.caps.push({ gruppo, tappo, x: xC, R, t0: 0.1 * D + i * a.slot });
+      });
+      a.pronto = true;
+    });
+    return promessa;
+  }
+  function aggiornaPresentazione(dt) {
+    const a = presAtt;
+    if (!a.pronto) return;
+    a.t += dt;
+    const t = a.t, L = PISTA.zMuro, zC = L - 0.42;
+    const chiama = (nome, info) => { try { a.cue?.(nome, info); } catch (e) { console.warn(e); } };
+    let focus = null;
+    for (const [i, c] of a.caps.entries()) {
+      const u = t - c.t0;
+      if (u < 0) continue;
+      c.gruppo.visible = true;
+      // cade dall'alto girando, rimbalza e si ferma dritto con la faccia verso la camera
+      const k = Math.min(1, u / 0.45);
+      const y = c.R + (1 - k * k) * 1.4 + (k >= 1 ? Math.abs(Math.sin((u - 0.45) * 12)) * 0.05 * Math.exp(-(u - 0.45) * 5) : 0);
+      c.gruppo.position.set(c.x, y, zC);
+      c.gruppo.rotation.set(0, (1 - k) * Math.PI * 6 + (k >= 1 ? Math.sin(u * 2) * 0.15 : 0), 0);
+      if (t > a.D - 0.6) { const s = Math.max(0.001, (a.D - t) / 0.6); c.gruppo.scale.setScalar(s); c.gruppo.position.y += (1 - s) * 0.6; }
+      if (k >= 1 && !a.fatti.has(`e${i}`)) {
+        a.fatti.add(`e${i}`);
+        chiama('entra', { i });
+        ar.pubblico?.esulta(0.9); ar.flash?.(16);
+        for (let k = 0; k < 60; k++) schiuma?.emetti(c.gruppo.position, vB.set((Math.random() - 0.5) * 1.2, Math.random() * 1.2, (Math.random() - 0.5) * 1.2), ['#ffffff', '#ffe14a'][k % 2], 0.7);
+        ar.tabellone?.evento?.({ tipo: 'presenta', giocatore: a.g[i], numero: a.n > 1 ? i + 1 : null, sottotitolo: a.titolo,
+          durata: Math.max(900, a.slot * 1000 - 100) });
+      }
+      if (u >= 0 && t < a.tVs) focus = c;
+    }
+    if (t >= a.tVs && !a.fatti.has('vs')) {
+      a.fatti.add('vs');
+      chiama('vs');
+      ar.pubblico?.ola?.(); ar.flash?.(30);
+      ar.tabellone?.interrompi?.();
+      ar.tabellone?.evento?.({ tipo: 'vs', giocatori: a.g, durata: Math.max(1200, (a.D - a.tVs) * 1000) });
+    }
+    // camera: primo piano sul tappo appena entrato, poi indietro su tutti con il tabellone dietro
+    if (focus && t < a.tVs) {
+      cam.posObiettivo.set(focus.x * 0.9 + 0.04, 0.13, zC - 0.62);
+      cam.guardaObiettivo.set(focus.x * 0.8, 0.11, zC);
+    } else {
+      cam.posObiettivo.set(0, 0.42, L - 2.0);
+      cam.guardaObiettivo.set(0, 0.55, L + 3);
+    }
+    const kk = 1 - Math.exp(-dt * 5);
+    cam.pos.lerp(cam.posObiettivo, kk); cam.guarda.lerp(cam.guardaObiettivo, kk);
+    applicaCamera();
+    if (t >= a.D) { chiama('fine'); chiudiPresentazione(false); }
+  }
+  function chiudiPresentazione(saltata) {
+    const a = presAtt;
+    if (!a) return;
+    presAtt = null;
+    for (const c of a.caps) { gruppoSegni.remove(c.gruppo); c.tappo?.dispose?.(); }
+    if (saltata) ar?.tabellone?.interrompi?.();
+    impostaVista('lancio', { istantanea: saltata });
+    a.risolvi({ saltata });
+  }
+  function salta2() { if (presAtt) chiudiPresentazione(true); }
+  presentazione.salta = salta2;
+  Object.defineProperty(presentazione, 'attiva', { get: () => !!presAtt });
 
   // --- premiazione di fine partita (ambiente-premiazione.js) ---------------------
   const vPremP = new THREE.Vector3(), vPremG = new THREE.Vector3();
@@ -860,7 +1069,6 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
   premiazione.salta = () => { prem?.salta(); };
   premiazione.togli = () => { prem?.togli(); };
   Object.defineProperty(premiazione, 'attiva', { get: () => !!prem?.attiva });
-  Object.defineProperty(intro, 'attiva', { get: () => !!introAtt });
 
   // --- misure e segnaposto ------------------------------------------------
   const gruppoSegni = new THREE.Group();
@@ -1011,6 +1219,7 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
    * coriandoli che esplodono sopra e.posizione {x, z} e un'onda luminosa sul legno.
    */
   function festeggia(e = {}) {
+    if (['fascia3', 'wow', 'perfetto', 'jackpot', 'vittoria', 'cappotto'].includes(e.tipo)) ar?.festa?.(Math.max(0.5, e.intensita ?? 1));
     const p = e.posizione ?? { x: 0, z: PISTA.zMuro - 0.1 };
     const col = COLORI_FESTA[e.tipo] ?? ['#ffe14a', '#ffffff'];
     const k = Math.max(0.3, Math.min(1, e.intensita ?? 0.8));
@@ -1099,8 +1308,11 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
     dt = Math.min(dt, 0.1);
     aggiornaElastico(dt);
     scintille?.aggiorna(dt);
+    schiuma?.aggiorna(dt);
     if (!introAtt) logoARiposo(dt);
+    aggiornaRiflettore(dt);
     if (introAtt) aggiornaIntro(dt);
+    else if (presAtt) aggiornaPresentazione(dt);
     else if (prem?.aggiorna(dt, vPremP, vPremG) && cam.modalita === 'premiazione') {
       cam.pos.copy(vPremP); cam.guarda.copy(vPremG); cam.posObiettivo.copy(vPremP); cam.guardaObiettivo.copy(vPremG); applicaCamera();
     } else aggiornaCamera(dt);
@@ -1147,7 +1359,7 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
   }
   // in 'auto': se per 4 s il telefono sta sotto i 38 fps, scende di un livello (mai durante intro e premiazione)
   function controllaFps(dtVero) {
-    if (qualitaVoluta !== 'auto' || qualita === 'bassa' || introAtt || prem?.attiva) return;
+    if (qualitaVoluta !== 'auto' || qualita === 'bassa' || introAtt || presAtt || prem?.attiva) return;
     if (document.hidden || dtVero > 0.5) return;
     misura.avvio += dtVero;
     if (misura.avvio < 3) return;
@@ -1210,7 +1422,9 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
     },
     distanzaDalMuro, formattaDistanza, mostraMisura, segnaPosizione, pulisciSegni,
     puntoSuPista, dentroPista,
-    render, ombraSotto, festeggia, intro, premiazione,
+    render, ombraSotto, festeggia, intro, premiazione, presentazione,
+    /** Riflettore che segue il tappo: parte da solo con telecamera.segui; segui(oggetto | null) per guidarlo a mano. */
+    riflettore: { segui(o) { bersaglioLuce = o ?? null; }, luce: riflettore },
     get effetti() { return effetti; },
     /** Qualità scelta ('auto', 'bassa', 'media', 'alta') e quella in uso. */
     get qualita() { return qualitaVoluta; },

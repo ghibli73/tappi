@@ -8,23 +8,32 @@ const CHIAVE = 'tappi-rete-profilo';
 let aperta = null;
 
 const CSS = `
-#rete .grande{font-family:"Lilita One",Nunito,sans-serif;font-size:clamp(40px,13vw,60px);letter-spacing:.12em;text-align:center;margin:8px 0;color:var(--mare,#0e5a8a)}
-#rete .qr{display:block;margin:10px auto;width:min(78vw,340px);height:auto;image-rendering:pixelated;background:#fff;padding:10px;border-radius:12px}
-#rete video{display:block;width:100%;max-height:52vh;object-fit:cover;border-radius:14px;background:#000}
+/* stile unico "latta smaltata" del gioco (variabili in index.html), con valori di riserva */
+#rete{background:var(--grana,none),var(--venature,none),
+  repeating-linear-gradient(90deg,#0000 0 calc(25% - 3px),#3a220f99 calc(25% - 3px) 25%),
+  linear-gradient(90deg,#b98450,#c99561 18%,#ad7744 33%,#c48d58 52%,#b17b47 70%,#c99662 86%,#b07a46);
+  background-size:300px 300px,400px 800px,100% 100%,100% 100%;box-shadow:inset 0 0 120px #2a160acc}
+#rete .scheda h2{color:var(--latta-rosso,#c8221d)}
+#rete .targa{margin:10px auto;width:max-content;max-width:100%;padding:6px 22px;border-radius:12px;background:var(--grana,none),linear-gradient(#174f7a,#0b3554);
+  box-shadow:inset 0 0 0 3px var(--latta-crema,#f6edd6),inset 0 0 0 5px var(--latta-oro,#e9b44c),0 4px 0 #06263d,0 8px 16px #0005}
+#rete .grande{font-family:"Lilita One",Nunito,sans-serif;font-size:clamp(40px,13vw,60px);letter-spacing:.14em;text-align:center;margin:0;color:var(--latta-oro,#e9b44c);text-shadow:0 2px 0 #06263d}
+#rete .qr{display:block;margin:10px auto;width:min(78vw,340px);height:auto;image-rendering:pixelated;background:#fff;padding:10px;border-radius:12px;box-shadow:inset 0 0 0 3px var(--latta-nero,#1d1a17),0 0 0 4px var(--latta-rosso,#c8221d),0 6px 14px #0004}
+#rete video{display:block;width:100%;max-height:52vh;object-fit:cover;border-radius:14px;background:#000;box-shadow:0 0 0 4px var(--latta-nero,#1d1a17)}
 #rete .mirino{position:relative}
-#rete .mirino::after{content:"";position:absolute;inset:18% 22%;border:4px solid #ffd84ae6;border-radius:18px;pointer-events:none}
-#rete textarea{width:100%;min-height:90px;border:2px solid #d8c48f;border-radius:12px;padding:8px;font:13px/1.3 monospace;user-select:text;-webkit-user-select:text}
-#rete .stato{font-weight:800;text-align:center;margin:10px 0}
-#rete .stato.errore{color:#b3261e}
-#rete .avv{display:flex;align-items:center;gap:10px;justify-content:center;font-weight:800;font-size:20px;margin:10px 0}
-#rete .avv img{width:44px;height:44px}
+#rete .mirino::after{content:"";position:absolute;inset:18% 22%;border:4px solid var(--latta-oro,#e9b44c);border-radius:18px;pointer-events:none}
+#rete textarea{width:100%;min-height:90px;border-radius:12px;padding:8px;font:13px/1.3 monospace;user-select:text;-webkit-user-select:text}
+#rete .stato{font-weight:800;text-align:center;margin:10px 0;color:var(--latta-blu,#0d4f7a)}
+#rete .stato.errore{color:var(--latta-rosso,#c8221d)}
+#rete .avv{display:flex;align-items:center;gap:10px;justify-content:center;font:400 24px "Lilita One",Nunito,sans-serif;color:var(--latta-nero,#1d1a17);margin:10px 0}
+#rete .avv img{width:48px;height:48px;filter:drop-shadow(0 3px 2px #0005)}
+#rete .contro{display:block;width:max-content;margin:4px auto;padding:2px 14px;border-radius:6px;background:var(--latta-nero,#1d1a17);color:var(--latta-oro,#e9b44c);font:400 15px "Lilita One",sans-serif;letter-spacing:1.5px;text-transform:uppercase}
 #rete .scelta{display:grid;gap:12px;margin-top:12px}
-#rete .scelta button{text-align:left;border-radius:18px;padding:14px 18px;line-height:1.25}
-#rete .scelta small{display:block;font-weight:700;opacity:.85}
+#rete .scelta button{text-align:left;border-radius:16px;padding:14px 18px;line-height:1.25;font-family:"Lilita One",Nunito,sans-serif;font-weight:400;font-size:21px;letter-spacing:.4px}
+#rete .scelta small{display:block;font:700 14px Nunito,sans-serif;letter-spacing:0;opacity:.9}
 #rete .attesa::after{content:"";display:inline-block;width:1em;text-align:left;animation:puntini 1.2s steps(4) infinite}
 @keyframes puntini{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
-#rete .profilo{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;align-items:center;margin:8px 0}
-#rete .profilo img{width:44px;height:44px}
+#rete .profilo{display:grid;grid-template-columns:48px minmax(0,1fr);gap:8px;align-items:center;margin:8px 0}
+#rete .profilo img{width:48px;height:48px;filter:drop-shadow(0 3px 2px #0005)}
 #rete .profilo input,#rete .profilo select{grid-column:2}
 `;
 
@@ -35,7 +44,6 @@ export function apriGiocaInDue(opz = {}) {
   if (!document.getElementById('rete-css')) { const st = document.createElement('style'); st.id = 'rete-css'; st.textContent = CSS; document.head.append(st); }
   const strato = document.createElement('div');
   strato.id = 'rete'; strato.className = 'strato';
-  strato.style.background = 'linear-gradient(#0e5a8a 0 55%,#f4dfb0 55%)';
   strato.innerHTML = '<div class="scheda"></div>';
   radice.append(strato);
   const scheda = strato.firstElementChild;
@@ -126,7 +134,7 @@ export function apriGiocaInDue(opz = {}) {
     mostra(`
       <h2 style="font-size:28px">La tua stanza</h2>
       <p style="margin:6px 0 0;text-align:center">Manda questo codice all'amico:</p>
-      <div class="grande">${c}</div>
+      <div class="targa"><div class="grande">${c}</div></div>
       <div class="riga-btn"><button id="rCondividi">Manda il codice</button></div>
       <p class="stato attesa">Aspetto l'amico</p>
       <p class="piccolo">Tieni aperta questa schermata finché l'amico non entra.</p>
@@ -252,7 +260,7 @@ export function apriGiocaInDue(opz = {}) {
       mostra(`
         <h2 style="font-size:28px">Collegati!</h2>
         <div class="avv">${a ? `${bandiera(a)} ${esc(nomeDi(a))}` : '<span class="attesa">Arriva l\'amico</span>'}</div>
-        <p style="text-align:center;margin:4px 0">contro</p>
+        <span class="contro">contro</span>
         <div class="avv">${bandiera(profilo)} ${esc(nomeDi(profilo))}</div>
         <p class="stato${partita.ruolo === 'ospite' ? '' : ' attesa'}">${partita.ruolo === 'ospite' ? '' : `Aspetto che ${esc(a ? nomeDi(a) : "l'amico")} inizi`}</p>
         <div class="riga-btn">${partita.ruolo === 'ospite' ? `<button id="rInizia"${a ? '' : ' disabled'}>Inizia la partita</button>` : ''}<button class="sec" id="rEsci">Esci</button></div>`, () => {

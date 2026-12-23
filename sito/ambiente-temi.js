@@ -48,9 +48,83 @@ function lucine(gruppo, fili, { passo = 0.45, colori = ['#ffd27a'], luce = 2.2, 
   return im;
 }
 
+
+// --- oggetti attorno alla tavola (pochi poligoni, diversi per campo) ------------------
+const L = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, ...o });
+function pezzo(gruppo, geo, mat, x, y, z, { rx = 0, ry = 0, rz = 0 } = {}) {
+  const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); gruppo.add(m); return m;
+}
+function cassettaBottiglie(gruppo, x, y, z, ry = 0) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; gruppo.add(g);
+  const legno = L('#b07a45');
+  for (const [w, h, d, px, py, pz] of [[0.42, 0.06, 0.3, 0, 0.03, 0], [0.42, 0.2, 0.02, 0, 0.1, 0.14], [0.42, 0.2, 0.02, 0, 0.1, -0.14], [0.02, 0.2, 0.3, 0.2, 0.1, 0], [0.02, 0.2, 0.3, -0.2, 0.1, 0]])
+    pezzo(g, new THREE.BoxGeometry(w, h, d), legno, px, py, pz);
+  const vetro = L('#3b2410', { roughness: 0.15, metalness: 0.1 }), tappo = L('#c9a227', { metalness: 0.8, roughness: 0.3 });
+  const geoB = new THREE.CylinderGeometry(0.03, 0.03, 0.22, 10), geoC = new THREE.CylinderGeometry(0.013, 0.015, 0.06, 8), geoT = new THREE.CylinderGeometry(0.016, 0.016, 0.01, 10);
+  for (let i = 0; i < 6; i++) {
+    const bx = -0.13 + (i % 3) * 0.13, bz = i < 3 ? -0.07 : 0.07;
+    pezzo(g, geoB, vetro, bx, 0.17, bz); pezzo(g, geoC, vetro, bx, 0.31, bz);
+    if (i !== 4) pezzo(g, geoT, tappo, bx, 0.345, bz);
+  }
+  return g;
+}
+function dettagliSpiaggia(gruppo, y) {
+  cassettaBottiglie(gruppo, 1.25, y, 0.4, 0.3);
+  const frigo = new THREE.Group(); frigo.position.set(1.35, y, 1.9); frigo.rotation.y = -0.4; gruppo.add(frigo);
+  pezzo(frigo, new THREE.BoxGeometry(0.5, 0.3, 0.34), L('#1d70b8'), 0, 0.15, 0);
+  pezzo(frigo, new THREE.BoxGeometry(0.52, 0.06, 0.36), L('#f4f4f4'), 0, 0.33, 0);
+  pezzo(gruppo, new THREE.CylinderGeometry(0.11, 0.08, 0.2, 14, 1, true), L('#e63946', { side: THREE.DoubleSide }), -1.25, y + 0.1, 2.3);
+  pezzo(gruppo, new THREE.BoxGeometry(0.03, 0.32, 0.015), L('#fcbf49'), -1.15, y + 0.2, 2.3, { rz: 0.4 });
+  const telo = tela(64, 128, (g) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#ffffff' : '#ff5d8f'; g.fillRect(0, i * 16, 64, 16); } });
+  pezzo(gruppo, new THREE.PlaneGeometry(0.8, 1.6), new THREE.MeshLambertMaterial({ map: telo }), 1.45, y + 0.01, -1.3, { rx: -Math.PI / 2, rz: 0.3 });
+  const spicchi = tela(128, 64, (g) => { ['#e63946', '#ffffff', '#1d70b8', '#ffffff', '#fcbf49', '#ffffff'].forEach((c, i) => { g.fillStyle = c; g.fillRect(i * 22, 0, 22, 64); }); });
+  pezzo(gruppo, new THREE.SphereGeometry(0.17, 16, 12), new THREE.MeshStandardMaterial({ map: spicchi, roughness: 0.4 }), -1.5, y + 0.17, 1.1);
+}
+function dettagliStadio(gruppo, y) {
+  const acqua = L('#7fc8ff', { roughness: 0.1, transparent: true, opacity: 0.8 }), blu = L('#1d70b8');
+  for (let i = 0; i < 6; i++) {
+    const x = 1.25 + (i % 3) * 0.08, z = 1.6 + Math.floor(i / 3) * 0.08;
+    pezzo(gruppo, new THREE.CylinderGeometry(0.032, 0.032, 0.2, 10), acqua, x, y + 0.1, z);
+    pezzo(gruppo, new THREE.CylinderGeometry(0.014, 0.014, 0.02, 8), blu, x, y + 0.21, z);
+  }
+  pezzo(gruppo, new THREE.CapsuleGeometry(0.14, 0.45, 4, 10), L('#1d1d1d'), -1.35, y + 0.14, 1.8, { rz: Math.PI / 2, ry: 0.3 });
+  const oro = L('#e8b923', { metalness: 1, roughness: 0.25 });
+  pezzo(gruppo, new THREE.BoxGeometry(0.34, 0.7, 0.34), L('#20242c'), 1.45, y + 0.35, -1.0);
+  const coppa = new THREE.LatheGeometry([[0.02, 0], [0.09, 0], [0.09, 0.03], [0.025, 0.06], [0.02, 0.16], [0.11, 0.24], [0.13, 0.36], [0.12, 0.37]].map(([a, b]) => new THREE.Vector2(a, b)), 20);
+  pezzo(gruppo, coppa, oro, 1.45, y + 0.7, -1.0);
+}
+function dettagliPiazza(gruppo, y) {
+  cassettaBottiglie(gruppo, 1.25, y, 0.4, -0.2);
+  const ferro = L('#2b2b2b', { metalness: 0.6, roughness: 0.4 });
+  pezzo(gruppo, new THREE.CylinderGeometry(0.3, 0.3, 0.03, 20), L('#f2efe6'), 1.4, y + 0.74, 1.8);
+  pezzo(gruppo, new THREE.CylinderGeometry(0.025, 0.025, 0.72, 8), ferro, 1.4, y + 0.37, 1.8);
+  pezzo(gruppo, new THREE.CylinderGeometry(0.18, 0.18, 0.02, 16), ferro, 1.4, y + 0.01, 1.8);
+  for (const [dx, dz] of [[-0.1, 0.05], [0.12, -0.08]]) {
+    pezzo(gruppo, new THREE.CylinderGeometry(0.03, 0.022, 0.05, 12), L('#ffffff', { roughness: 0.3 }), 1.4 + dx, y + 0.78, 1.8 + dz);
+    pezzo(gruppo, new THREE.CylinderGeometry(0.05, 0.05, 0.006, 14), L('#ffffff', { roughness: 0.3 }), 1.4 + dx, y + 0.757, 1.8 + dz);
+  }
+  pezzo(gruppo, new THREE.SphereGeometry(0.08, 14, 10), L('#c9a76b', { roughness: 0.95 }), 1.38, y + 0.83, 1.92);
+  pezzo(gruppo, new THREE.CylinderGeometry(0.018, 0.03, 0.16, 10), L('#5a1020', { roughness: 0.15 }), 1.38, y + 0.97, 1.92);
+  pezzo(gruppo, new THREE.CylinderGeometry(0.2, 0.15, 0.34, 14), L('#b5532f'), -1.4, y + 0.17, 2.0);
+  pezzo(gruppo, new THREE.SphereGeometry(0.24, 12, 10), L('#3f7d3a'), -1.4, y + 0.48, 2.0);
+}
+function dettagliMontagna(gruppo, y) {
+  const legna = L('#8a5a3a'), taglio = L('#d9b27a');
+  for (let r = 0; r < 3; r++) for (let k = 0; k < 4 - r; k++) {
+    const m = pezzo(gruppo, new THREE.CylinderGeometry(0.06, 0.06, 0.5, 10), legna, 1.3 + (k - (3 - r) / 2) * 0.12, y + 0.06 + r * 0.105, 1.8, { rx: Math.PI / 2 });
+    pezzo(gruppo, new THREE.CircleGeometry(0.058, 10), taglio, m.position.x, m.position.y, 1.551, { ry: Math.PI });
+  }
+  for (const dx of [0, 0.12]) pezzo(gruppo, new THREE.BoxGeometry(0.08, 1.6, 0.02), L(dx ? '#c8102e' : '#1d3557'), -1.5 + dx, y + 0.78, 1.6, { rz: 0.18, rx: -0.1 });
+  pezzo(gruppo, new THREE.BoxGeometry(0.4, 0.3, 0.3), L('#7a4a2a'), 1.3, y + 0.15, -0.9);
+  pezzo(gruppo, new THREE.BoxGeometry(0.12, 0.18, 0.12), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffc46b').multiplyScalar(2), toneMapped: false }), 1.3, y + 0.39, -0.9);
+  pezzo(gruppo, new THREE.ConeGeometry(0.1, 0.07, 4), L('#2b2b2b', { metalness: 0.6 }), 1.3, y + 0.515, -0.9, { ry: Math.PI / 4 });
+  pezzo(gruppo, new THREE.CylinderGeometry(0.045, 0.045, 0.3, 12), L('#9b2226', { roughness: 0.3, metalness: 0.4 }), -1.2, y + 0.15, 0.8);
+}
+
 // --- 1) spiaggia d'estate, di giorno -------------------------------------------------
 function decoraSpiaggia(gruppo, { PISTA, yPavimento }) {
   terreno(gruppo, yPavimento, textureSabbia());
+  dettagliSpiaggia(gruppo, yPavimento);
   const mare = new THREE.Mesh(new THREE.PlaneGeometry(200, 120),
     new THREE.MeshStandardMaterial({ color: '#1a78b8', roughness: 0.15, metalness: 0.1 }));
   mare.rotation.x = -Math.PI / 2;
@@ -80,6 +154,7 @@ function decoraStadio(gruppo, { PISTA, yPavimento, zDa, zA, zT, bassa }) {
     const r = rumore(7);
     for (let i = 0; i < 3000; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '10,40,15' : '90,170,90'},${0.15 + r() * 0.2})`; g.fillRect(r() * 256, r() * 256, 1, 2); }
   }), { ripeti: 14 });
+  dettagliStadio(gruppo, yPavimento);
   // catino dello stadio: un anello alto di tribune lontane (texture con folla e luci), poche facce
   const catino = tela(2048, 256, (g, w, h) => {
     g.fillStyle = '#10141f'; g.fillRect(0, 0, w, h);
@@ -162,6 +237,7 @@ function decoraPiazza(gruppo, { PISTA, yPavimento, zDa, zA, zT, bassa }) {
       g.fillStyle = `rgb(${v + 20},${v + 10},${v - 5})`; g.fillRect(x + 1, y + 1, 30, 30);
     }
   }), { ripeti: 22 });
+  dettagliPiazza(gruppo, yPavimento);
   const colori = ['#d9a066', '#c8794a', '#e3c07a', '#b65f3a', '#e8d2a6', '#cf8f5a'];
   const quinta = (x, z, w, h, ry, i) => {
     const t = facciata(colori[i % colori.length], { piani: h > 9 ? 4 : 3, seme: 31 + i });
@@ -204,6 +280,7 @@ function decoraMontagna(gruppo, { PISTA, yPavimento, zDa, zA, zT, bassa }) {
     const r = rumore(41);
     for (let i = 0; i < 2500; i++) { g.fillStyle = `rgba(${r() < 0.6 ? '170,190,215' : '255,255,255'},${0.15 + r() * 0.3})`; g.fillRect(r() * 256, r() * 256, 2, 2); }
   }), { ripeti: 18 });
+  dettagliMontagna(gruppo, yPavimento);
   // montagne lontane innevate (vertex color: roccia in basso, neve in alto)
   const r = rumore(43);
   const geoMonte = new THREE.ConeGeometry(1, 1, 7, 4);

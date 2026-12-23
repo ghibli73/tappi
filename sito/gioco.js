@@ -13,6 +13,9 @@ import * as SF from './gioco-sfida.js';
 import * as TU from './gioco-tutorial.js';
 import { creaMoviola } from './gioco-moviola.js';
 import { creaCarriera } from './gioco-carriera.js';
+import * as ST from './gioco-stile.js';
+// transizione fra schermate con il suo suono
+const passa = (tipo, fn) => ST.transizione(tipo, fn, { suono: (t) => suoni.transizione?.(t) });
 
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -266,7 +269,7 @@ function disegnaSfida() {
 const mostraSetup = (si) => { $('home').hidden = !!si; $('setup').hidden = !si; $('menu').scrollTop = 0; };
 $('sfida').onclick = () => mostraSetup(true);
 $('setupIndietro').onclick = () => mostraSetup(false);
-$('setupGioca').onclick = () => { mostraSetup(false); iniziaPartita(); };
+$('setupGioca').onclick = () => passa('rotola', () => { mostraSetup(false); iniziaPartita(); });
 
 function disegnaMenu() {
   for (const r of righe) {
@@ -422,8 +425,27 @@ function iniziaPartita(lista) {
   P.primo = P.giocatori[0];
   P.id = reg.inizia(P.giocatori) ?? `p${Date.now()}`;
   for (const s of ['menu', 'finePartita', 'fineManche']) $(s).hidden = true;
-  $('hud').hidden = false;
-  nuovaMano(P.giocatori, TAPPI_MANO);
+  try { amb.pubblico?.bandiere?.([...new Set(P.giocatori.filter((g) => g.set === 'stati').map((g) => g.elemento))]); } catch {}
+  // ingresso dei giocatori come in TV (ambiente), poi la prima mano; un tocco lo salta
+  const id = P.id;
+  presentaGiocatori().then(() => { if (P.id === id && P.fase === 'inizio') { $('hud').hidden = false; nuovaMano(P.giocatori, TAPPI_MANO); } });
+}
+async function presentaGiocatori() {
+  if (typeof amb.presentazione !== 'function') return;
+  $('hud').hidden = true;
+  const salta = () => { try { amb.presentazione.salta?.(); } catch {} };
+  addEventListener('pointerdown', salta, { once: true });
+  try {
+    await amb.presentazione({
+      titolo: P.torneo?.config?.titolo ?? null,
+      giocatori: P.giocatori.map((g) => ({ nome: g.nome, stato: g.elemento, set: g.set, bandiera: g.bandiera })),
+      cue: (nome) => {
+        if (nome === 'entra') suoni.transizione?.('fruscio');
+        else if (nome === 'vs') { suoni.schiocco?.(1); suoni.cue?.('tabellone', {}, 'vs'); }
+      },
+    });
+  } catch (e) { console.error(e); }
+  removeEventListener('pointerdown', salta);
 }
 
 function pulisciPista() {
@@ -517,6 +539,7 @@ function prossimoTurno() {
   posizionaInMira();
   suoni.posa();
   P.fase = 'mira';
+  try { amb.pubblico?.silenzio?.(true); } catch {} // silenzio prima del tiro
   vista('lancio');
   aggiornaHud();
   if (P.tutorial && g.tipo === 'umano') tutorialPrimaDelTiro(P.tiriFatti);
@@ -599,6 +622,7 @@ function lancia() {
   const t = P.attivo, g = t.g;
   mira.visible = false;
   amb.elastico?.rilascia?.();
+  try { amb.pubblico?.silenzio?.(false); } catch {}
   if (P.rete && !g.remoto) { try { P.rete.partita.inviaTiro({ tensione: P.tiro.tensione, angolo: P.tiro.angolo, durezza: g.durezza, x: P.tiro.x }); } catch (e) { console.error(e); } }
   const r = fis.lancia(t.id, { tensione: P.tiro.tensione, angolo: P.tiro.angolo, durezza: g.durezza, x: P.tiro.x });
   suoni.schiocco(r?.intensita ?? P.tiro.tensione);
@@ -867,6 +891,7 @@ $('apriCampionati').onclick = async () => {
 function tornaAlMenu() {
   if (P.fase === 'moviola') chiudiMoviola(true);
   P.tutorial = null; P.sfida = null; tutorial.chiudi();
+  try { amb.pubblico?.silenzio?.(false); amb.presentazione?.salta?.(); } catch {}
   P.fase = 'menu';
   regia.svuota();
   tele.zitto();
@@ -877,15 +902,16 @@ function tornaAlMenu() {
   $('menu').hidden = false; mostraSetup(false); etichetteMenu(); etichetteNovita(); disegnaScelteCampo();
   vista('lancio');
 }
-$('gioca').onclick = () => iniziaPartita();
+$('gioca').onclick = () => passa('rotola', () => iniziaPartita());
 $('rivincita').onclick = () => {
   if (!P.rete) { iniziaPartita(); return; }
   if (P.rete.azioni?.rivincita) P.rete.azioni.rivincita();
   else { try { P.rete.partita.chiediRivincita(); } catch (e) { console.error(e); } $('rivincita').textContent = 'Rivincita chiesta…'; }
 };
-$('tornaMenu').onclick = () => { if (P.rete) { const a = P.rete.azioni; fermaPartitaRete(); a?.menu?.(); } else tornaAlMenu(); };
+$('tornaMenu').onclick = () => passa('elastico', () => { if (P.rete) { const a = P.rete.azioni; fermaPartitaRete(); a?.menu?.(); } else tornaAlMenu(); });
 $('esci').onclick = () => { if (P.fase === 'fine') tornaAlMenu(); else $('confermaEsci').hidden = false; };
-$('esciSi').onclick = () => {
+$('esciSi').onclick = () => passa('elastico', esciDavvero);
+function esciDavvero() {
   $('confermaEsci').hidden = true; try { cl?.annullaPartita?.(); } catch {}
   if (P.torneo) chiudiTorneo(null);
   else if (P.rete) { const r = P.rete; fermaPartitaRete(); try { r.partita.esci(); } catch {} r.ui?.chiudi?.(true); tornaAlMenu(); }
@@ -1122,7 +1148,7 @@ async function fineSfidaMenu(sf) {
   const b = await tutorial.mostra({ posizione: 'centro', passo: `Sfida del giorno n. ${sf.numero}`, titolo: esc(sf.titolo), testo: '', pulsanti: [{ id: 'riprova', testo: 'Riprova' }, { id: 'menu', testo: 'Menu', sec: true }] });
   if (b === 'riprova') avviaSfida(); else tornaAlMenu();
 }
-$('apriSfida').onclick = () => avviaSfida();
+$('apriSfida').onclick = () => passa('rotola', () => avviaSfida());
 
 // ---------------------------------------------------------------- carriera, impostazioni, salvataggi
 function etichetteNovita() {
@@ -1131,6 +1157,7 @@ function etichetteNovita() {
   $('carrieraStelle').textContent = `${carriera.stelle()} ⭐`;
 }
 etichetteNovita();
+try { ST.vestiMenu($('menu')); } catch (e) { console.error(e); }
 $('apriCarriera').onclick = () => carriera.apriPannello();
 // premio dei tornei: chiamato dalla cerimonia di fine torneo con il podio
 function premiaTorneo(podio) {
@@ -1335,7 +1362,9 @@ if (!new URLSearchParams(location.search).has('stanza') && !new URLSearchParams(
     icona: async (c, l) => { try { await mT?.caricaBandiere?.([c]); } catch {} return mT?.iconaTappoURL?.(c, l) || bandieraURL('stati', c); },
     vista: (v) => vista(v),
     sblocca: () => tele.sblocca(),
+    breve: (() => { try { return localStorage.getItem('tappi-intro-vista') === 'si'; } catch { return false; } })(),
   }).then(() => {
+    try { localStorage.setItem('tappi-intro-vista', 'si'); } catch {}
     vista('lancio');
     if (P.fase !== 'menu') return;
     // al primo avvio parte il tutorial (tre lanci guidati); poi sempre il menu
