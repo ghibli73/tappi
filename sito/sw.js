@@ -10,7 +10,7 @@ self.addEventListener('activate', (e) => e.waitUntil(
   caches.keys().then((k) => Promise.all(k.filter((n) => n.startsWith('tappi-') && n !== CACHE).map((n) => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
   const r = e.request;
-  if (r.method !== 'GET' || new URL(r.url).origin !== self.location.origin) return;
+  if (r.method !== 'GET' || new URL(r.url).origin !== self.location.origin || /\.apk$/.test(new URL(r.url).pathname)) return;
   e.respondWith(caches.open(CACHE).then(async (c) => {
     const hit = await c.match(r, { ignoreSearch: true }) || (r.mode === 'navigate' ? await c.match('./index.html') : null);
     if (hit) return hit;
