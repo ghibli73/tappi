@@ -16,7 +16,7 @@ const CSS = `
 #rete .scheda h2{color:var(--latta-rosso,#c8221d)}
 #rete .targa{margin:10px auto;width:max-content;max-width:100%;padding:6px 22px;border-radius:12px;background:var(--grana,none),linear-gradient(#174f7a,#0b3554);
   box-shadow:inset 0 0 0 3px var(--latta-crema,#f6edd6),inset 0 0 0 5px var(--latta-oro,#e9b44c),0 4px 0 #06263d,0 8px 16px #0005}
-#rete .grande{font-family:"Lilita One",Nunito,sans-serif;font-size:clamp(40px,13vw,60px);letter-spacing:.14em;text-align:center;margin:0;color:var(--latta-oro,#e9b44c);text-shadow:0 2px 0 #06263d}
+#rete .codiceStanza{font-family:"Lilita One",Nunito,sans-serif;font-size:clamp(40px,13vw,60px);letter-spacing:.14em;text-align:center;margin:0;color:var(--latta-oro,#e9b44c);text-shadow:0 2px 0 #06263d}
 #rete .qr{display:block;margin:10px auto;width:min(78vw,340px);height:auto;image-rendering:pixelated;background:#fff;padding:10px;border-radius:12px;box-shadow:inset 0 0 0 3px var(--latta-nero,#1d1a17),0 0 0 4px var(--latta-rosso,#c8221d),0 6px 14px #0004}
 #rete video{display:block;width:100%;max-height:52vh;object-fit:cover;border-radius:14px;background:#000;box-shadow:0 0 0 4px var(--latta-nero,#1d1a17)}
 #rete .mirino{position:relative}
@@ -134,7 +134,7 @@ export function apriGiocaInDue(opz = {}) {
     mostra(`
       <h2 style="font-size:28px">La tua stanza</h2>
       <p style="margin:6px 0 0;text-align:center">Manda questo codice all'amico:</p>
-      <div class="targa"><div class="grande">${c}</div></div>
+      <div class="targa"><div class="codiceStanza">${c}</div></div>
       <div class="riga-btn"><button id="rCondividi">Manda il codice</button></div>
       <p class="stato attesa">Aspetto l'amico</p>
       <p class="piccolo">Tieni aperta questa schermata finché l'amico non entra.</p>

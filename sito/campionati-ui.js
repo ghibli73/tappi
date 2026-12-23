@@ -218,6 +218,15 @@ export function apriCampionati(contenitore, opz = {}) {
   const chiudiBtn = opz.alChiudere ? '<button class="sec" data-a="chiudi">Chiudi</button>' : '';
   const nomeSq = (t, c) => { const s = t.squadra(c); return s?.umano ? `${esc(s.nome)} <span class="piccolo">(${esc(s.giocatore)})</span>` : esc(nomeStato(c)); };
 
+  // traguardi delle persone (punti carriera): li passo al gioco e li mostro nell'avviso
+  let staccaTraguardi = null, collegato = null;
+  function collega(t) {
+    if (collegato === t) return; staccaTraguardi?.(); collegato = t;
+    staccaTraguardi = t ? t.on('traguardo', (e) => {
+      if (!e.podio) try { opz.traguardo?.(e); } catch (err) { console.error(err); }
+      ui.traguardi = [...(ui.traguardi || []), e];
+    }) : null;
+  }
   const chiesti = new Set();
   function precarica(codici) {
     const nuovi = codici.filter((c) => c && !chiesti.has(c)); if (!nuovi.length || !caricaBandiere) return;
@@ -225,6 +234,7 @@ export function apriCampionati(contenitore, opz = {}) {
     caricaBandiere(nuovi).catch(() => {});
   }
   function disegna() {
+    collega(ui.vista === 'torneo' ? ui.torneo : null);
     if (ui.vista === 'torneo' && ui.torneo) precarica(ui.torneo.squadre.map((x) => x.codice));
     else if (ui.vista === 'nuovo') precarica([...elencoSetTornei().map((x) => ICONA_SET[x.id]), ...elementiDi(nuovo.set)]);
     else precarica(arch.elenco().flatMap((t) => t.umani.map((u) => u.stato)));
@@ -309,7 +319,9 @@ export function apriCampionati(contenitore, opz = {}) {
     if (!t.finito) { prossima = t.avanza(); arch.salva(t); }
     const av = t.avanzamento();
     const umani = t.statoUmani();
-    const cima = `<div class="testa"><button class="sec indietro" data-a="home" aria-label="Indietro">&lt;</button><h2>${esc(t.nome)}</h2>${chiudiBtn}</div>
+    const tr = ui.traguardi?.some((e) => !e.podio) ? `<div class="avviso traguardo">${ui.traguardi.filter((e) => !e.podio).map((e) => `★ ${esc(e.descrizione)}`).join('<br>')}</div>` : '';
+    ui.traguardi = [];
+    const cima = `<div class="testa"><button class="sec indietro" data-a="home" aria-label="Indietro">&lt;</button><h2>${esc(t.nome)}</h2>${chiudiBtn}</div>${tr}
       <div class="piccolo">${esc(t.finito ? 'Torneo finito' : av.fase)} · ${av.giocate} di ${av.totale} partite</div>
       <div class="barra"><div style="width:${(100 * av.giocate / Math.max(1, av.totale)).toFixed(1)}%"></div></div>`;
     const stato = umani.map((x) => `<div>${ban(x.stato)} <b>${esc(x.nome)}</b> · ${esc(x.esito ?? x.dove)}</div>`).join('');

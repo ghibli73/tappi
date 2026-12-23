@@ -663,6 +663,108 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
     if (anticipo !== undefined) cam.anticipoSegui = anticipo;
   }
 
+  // --- camere della moviola -------------------------------------------------------
+  // amb.telecamera.moviola(tipo, mesh, { taglio, lato }): 'dietro', 'laterale', 'muro', 'alto', 'tv' o 'auto' (regia che stacca da sola).
+  // Il tappo resta al centro dell'immagine, così regge anche il ritaglio 9:16 del Reel.
+  const TIPI_MOVIOLA = ['auto', 'dietro', 'laterale', 'muro', 'alto', 'tv'];
+  const mv = { tipo: 'dietro', auto: false, lato: 1, tInq: 0, fermo: 0, prec: new THREE.Vector3(), haPrec: false, vel: 0, suStacco: null };
+  let latoMoviola = 1;
+  function moviola(tipo = 'auto', bersaglio, { taglio = true, lato, suStacco } = {}) {
+    if (!TIPI_MOVIOLA.includes(tipo)) throw new Error(`Camera moviola sconosciuta: ${tipo}. Tipi: ${TIPI_MOVIOLA.join(', ')}`);
+    const nuova = cam.modalita !== 'moviola' || bersaglio !== cam.bersaglio;
+    cam.modalita = 'moviola'; cam.rapiditaVista = null;
+    if (bersaglio !== undefined) cam.bersaglio = bersaglio;
+    if (suStacco !== undefined) mv.suStacco = suStacco;
+    if (nuova) { latoMoviola = -latoMoviola; mv.haPrec = false; mv.fermo = 0; mv.vel = 0; }
+    mv.lato = lato ?? latoMoviola;
+    mv.auto = tipo === 'auto';
+    cambiaInquadratura(mv.auto ? sceltaAuto(posizioneBersaglio()) : tipo, taglio);
+  }
+  function cambiaInquadratura(tipo, taglio) {
+    const cambio = tipo !== mv.tipo;
+    mv.tipo = tipo; mv.tInq = 0;
+    const p = posizioneBersaglio();
+    if (p) obiettivoMoviola(p, 0);
+    if (taglio && p) { cam.pos.copy(cam.posObiettivo); cam.guarda.copy(cam.guardaObiettivo); applicaCamera(); }
+    if (cambio || taglio) mv.suStacco?.(tipo);
+  }
+  function sceltaAuto(p) {
+    if (!p) return 'dietro';
+    const L = PISTA.zMuro;
+    if (mv.fermo > 0.35 && mv.haPrec) return 'alto';
+    if (p.z > L - 0.75) return 'muro';
+    if (p.z > 0.75) return 'laterale';
+    return 'dietro';
+  }
+  const vFov = () => THREE.MathUtils.degToRad(camera?.fov ?? 50);
+  function obiettivoMoviola(p, t) {
+    const L = PISTA.zMuro, s = mv.lato;
+    // larghezza visibile: in verticale il campo orizzontale è stretto, si arretra quanto serve
+    const asp = Math.min(camera?.aspect ?? 0.5, 9 / 16);
+    const fovH = 2 * Math.atan(Math.tan(vFov() / 2) * asp);
+    const distPer = (largo) => (largo / 2) / Math.tan(fovH / 2);
+    switch (mv.tipo) {
+      case 'dietro':
+        cam.posObiettivo.set(p.x * 0.6, 0.16, Math.min(p.z - 0.55, L - 0.6));
+        cam.guardaObiettivo.set(p.x, 0.0, Math.min(p.z + 0.45, L));
+        break;
+      case 'laterale': {
+        const fovL = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(Math.min(camera?.fov ?? 50, 40)) / 2) * asp);
+        const d = Math.max(0.4, 0.13 / Math.tan(fovL / 2));
+        cam.posObiettivo.set(s * d, 0.24, p.z - 0.1);
+        cam.guardaObiettivo.set(p.x, 0, p.z + 0.05);
+        break;
+      }
+      case 'muro':
+        // camera appoggiata sul muro, davanti alla gomma: guarda indietro il tappo che arriva
+        cam.posObiettivo.set(s * 0.12, PISTA.altezzaMuro + 0.16, L - 0.03);
+        cam.guardaObiettivo.set(p.x * 0.8, 0, Math.min(p.z - 0.12, L - 0.2));
+        break;
+      case 'alto': {
+        // drone: scende piano e gira attorno al tappo, si vedono le fasce sul legno
+        const h = 0.75 - 0.35 * Math.min(1, t / 2.5), a = 0.35 * t * s;
+        cam.posObiettivo.set(p.x + Math.sin(a) * 0.12, h, p.z - Math.cos(a) * 0.12);
+        cam.guardaObiettivo.set(p.x, 0, p.z);
+        break;
+      }
+      case 'tv': {
+        // fissa in tribuna, lontana; lo zoom (fov) stringe sul tappo
+        cam.posObiettivo.set(s * 2.6, 1.7, L * 0.45);
+        cam.guardaObiettivo.set(p.x, 0, p.z);
+        break;
+      }
+    }
+  }
+  let fovBase = null;
+  function aggiornaMoviola(dt) {
+    const p = posizioneBersaglio();
+    if (!p) return;
+    if (mv.haPrec && dt > 0) {
+      const v = p.distanceTo(mv.prec) / dt;
+      mv.vel += (v - mv.vel) * Math.min(1, dt * 8);
+      mv.fermo = mv.vel < 0.03 ? mv.fermo + dt : 0;
+    }
+    mv.prec.copy(p); mv.haPrec = true;
+    mv.tInq += dt;
+    if (mv.auto) {
+      const nuovo = sceltaAuto(p);
+      const minimo = nuovo === 'alto' ? 0.2 : 0.7;
+      if (nuovo !== mv.tipo && mv.tInq > minimo && !(mv.tipo === 'alto')) cambiaInquadratura(nuovo, true);
+    }
+    obiettivoMoviola(p, mv.tInq);
+    if (camera) {
+      if (fovBase === null) fovBase = camera.fov;
+      let fov = fovBase;
+      if (mv.tipo === 'tv') fov = THREE.MathUtils.radToDeg(2 * Math.atan(0.22 / cam.pos.distanceTo(p)));
+      else if (mv.tipo === 'laterale') fov = Math.min(fovBase, 40);
+      if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix(); }
+    }
+  }
+  function ripristinaFov() {
+    if (camera && fovBase !== null && camera.fov !== fovBase) { camera.fov = fovBase; camera.updateProjectionMatrix(); }
+    fovBase = null;
+  }
+
   function posizioneBersaglio() {
     const b = cam.bersaglio;
     if (!b) return null;
@@ -689,7 +791,8 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
       }
     }
     if (cam.modalita === 'tabellone') calcolaVistaTabellone();
-    const a = 1 - Math.exp(-(cam.rapiditaVista ?? cam.rapidita) * dt);
+    if (cam.modalita === 'moviola') aggiornaMoviola(dt); else if (fovBase !== null) ripristinaFov();
+    const a = 1 - Math.exp(-(cam.modalita === 'moviola' ? 9 : (cam.rapiditaVista ?? cam.rapidita)) * dt);
     cam.pos.lerp(cam.posObiettivo, a);
     cam.guarda.lerp(cam.guardaObiettivo, a);
     applicaCamera();
@@ -947,7 +1050,7 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
   const vLuce = new THREE.Vector3();
   function aggiornaRiflettore(dt) {
     riflettore.visible = qualita !== 'bassa';
-    const b = bersaglioLuce ?? (cam.modalita === 'segui' ? cam.bersaglio : null);
+    const b = bersaglioLuce ?? ((cam.modalita === 'segui' || cam.modalita === 'moviola') ? cam.bersaglio : null);
     let p = null;
     if (b) p = typeof b === 'function' ? v3(b()) : b.position ? vLuce.copy(b.position) : v3(b);
     const obiettivo = p ? 3.2 : 0;
@@ -1415,7 +1518,9 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
     collisori,
     elastico,
     telecamera: {
-      impostaVista, segui,
+      impostaVista, segui, moviola,
+      tipiMoviola: TIPI_MOVIOLA,
+      get inquadratura() { return cam.modalita === 'moviola' ? mv.tipo : null; },
       get modalita() { return cam.modalita; },
       set rapidita(v) { cam.rapidita = v; },
       get rapidita() { return cam.rapidita; },

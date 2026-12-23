@@ -99,8 +99,11 @@ td.n,th.n{text-align:right}
 #moviolaUI[hidden]{display:none}
 #moviolaUI .mv-rec{align-self:flex-start;background:#000b;color:#fff;font:400 20px "Lilita One",sans-serif;letter-spacing:1px;padding:6px 14px;border-radius:999px}
 #moviolaUI .mv-rec::first-letter{color:#ff4d4d}
+#moviolaUI .mv-su{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#moviolaUI #mvCam{pointer-events:auto;padding:8px 12px;min-height:44px;font-size:16px}
+#moviolaUI #mvInq{margin:6px 0 0;color:#ffd84a;font:400 18px "Lilita One",sans-serif;letter-spacing:1px;text-shadow:0 1px 3px #000}
 #moviolaUI .mv-btn{display:flex;gap:8px;pointer-events:auto;margin-top:auto}
-#moviolaUI .mv-btn button{flex:1;padding:10px 8px}
+#moviolaUI .mv-btn button{flex:1;padding:10px 6px;font-size:16px}
 #moviolaUI #mvStato{margin:6px 0 0;text-align:center;color:#fff;font-weight:800;text-shadow:0 1px 3px #000}
 .impostazioni{display:flex;justify-content:center;gap:12px}
 #gioco button.ico-btn{min-width:52px;min-height:52px;padding:0;border-radius:50%;background:#ffffff26;color:#fff;box-shadow:none;font-size:24px;line-height:1}
@@ -262,8 +265,9 @@ td,th{border-bottom:1px dashed #c9b88d}
 </div>
 
 <div id="moviolaUI" hidden>
-  <div class="mv-rec">🎬 MOVIOLA <span id="mvVel">×0,35</span></div>
-  <div class="mv-btn"><button class="sec" id="mvRivedi">↺ Rivedi</button><button id="mvVideo">Condividi video</button><button class="sec" id="mvChiudi">Chiudi</button></div>
+  <div class="mv-su"><div class="mv-rec">🎬 MOVIOLA <span id="mvVel">×0,35</span></div><button class="sec" id="mvCam">🎥 Regia</button></div>
+  <p id="mvInq"></p>
+  <div class="mv-btn"><button class="sec" id="mvRivedi">↺ Rivedi</button><button id="mvReel">📱 Reel</button><button class="sec" id="mvVideo">Video</button><button class="sec" id="mvChiudi">Chiudi</button></div>
   <p id="mvStato" role="status"></p>
 </div>
 

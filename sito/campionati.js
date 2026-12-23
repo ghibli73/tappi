@@ -188,7 +188,13 @@ export const FORMATI = Object.freeze([
   { id: 'coppa', nome: 'Coppa a eliminazione diretta', descrizione: 'Tabellone secco: chi perde è fuori.', squadre: 16 },
 ].map(Object.freeze));
 
-export const PUNTI_VITTORIA = 3;          // in classifica girone (non ci sono pareggi)
+export const PUNTI_VITTORIA = 3;
+/** Punti carriera proposti per i traguardi nei tornei (il gameplay può usarli o fare a modo suo). */
+export const PUNTI_TRAGUARDO = Object.freeze({ qualificato: 20, primoGirone: 15, gironeSuperato: 10, ripescato: 10, tabellone: 30,
+  trentaduesimi: 10, sedicesimi: 10, ottavi: 15, quarti: 15, semifinale: 20, finale: 40, terzo: 30, secondo: 50, campione: 100 });
+const TIPO_TURNO = { 64: 'trentaduesimi', 32: 'sedicesimi', 16: 'ottavi', 8: 'quarti', 4: 'semifinale', 2: 'finale' };
+/** I tornei più grandi valgono di più. */
+export const MOLTIPLICATORE_TRAGUARDI = Object.freeze({ mondiale: 1.5, fasefinale: 1.2, continentale: 1.2, campionato: 1, coppa: 0.8 });          // in classifica girone (non ci sono pareggi)
 const NOMI_TURNI = { 2: 'Finale', 4: 'Semifinali', 8: 'Quarti di finale', 16: 'Ottavi di finale', 32: 'Sedicesimi di finale', 64: 'Trentaduesimi di finale', 128: 'Sessantaquattresimi di finale' };
 export const nomeTurno = (n) => NOMI_TURNI[n] ?? `Turno a ${n}`;
 const LETTERE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -694,8 +700,32 @@ export class Torneo {
       } catch (e) { console.warn(e); }
     }
     this._emetti('risultato', p);
+    // traguardi nell'eliminazione diretta: turno superato, finale raggiunta
+    const fz = this.d.fasi[p.fase];
+    if (fz.tipo === 'eliminazione' && !p.finale && !p.terzoPosto) {
+      const w = p.risultato.vincitore === 0 ? p.casa : p.ospite;
+      if (this.d.squadre[w]?.umano) this._turnoRaggiunto(w, fz.turni[p.turno].squadre / 2, fz.nome);
+    }
     this._chiudiFasi();
     return p;
+  }
+
+  _turnoRaggiunto(c, n, fase) {
+    const tipo = TIPO_TURNO[n]; if (!tipo) return;
+    const testo = { finale: 'In finale!', semifinale: 'In semifinale', quarti: 'Ai quarti di finale', ottavi: 'Agli ottavi di finale',
+      sedicesimi: 'Ai sedicesimi di finale', trentaduesimi: 'Ai trentaduesimi di finale' }[tipo];
+    this._traguardo(tipo, c, { fase, turno: nomeTurno(n), descrizione: testo });
+  }
+
+  /** Traguardi delle persone (per i punti carriera): salvati nel torneo e mandati con l'evento 'traguardo'. */
+  _traguardo(tipo, c, extra = {}) {
+    const s = this.d.squadre[c]; if (!s?.umano) return;
+    const molt = MOLTIPLICATORE_TRAGUARDI[this.d.formato] ?? 1;
+    const e = { id: `${this.d.id}:${tipo}${extra.chiave ? ':' + extra.chiave : ''}`, tipo, titolo: this.d.nome, torneoId: this.d.id, torneo: this.d.nome, formato: this.d.formato, set: this.d.set ?? 'stati',
+      stato: c, nomeStato: s.nome, giocatore: s.giocatore, squadre: Object.keys(this.d.squadre).length,
+      punti: Math.round((PUNTI_TRAGUARDO[tipo] ?? 0) * molt), data: new Date().toISOString(), ...extra };
+    (this.d.traguardi ||= []).push(e);
+    this._emetti('traguardo', e);
   }
 
   _chiudiFasi() {
@@ -735,6 +765,24 @@ export class Torneo {
       for (let pos = 0; pos < f.passano; pos++) per.push(...ordinaFraGironi(classifiche.map((c) => c[pos]).filter(Boolean), this.d.seme).map((x) => x.codice));
       per.push(...f.ripescateCodici);
       f.qualificate = per;
+      // traguardi: qualificazione (alla fase a gironi successiva) o accesso al tabellone
+      const prossima = this.d.piano[f.indice + 1];
+      for (const u of this.d.umani) {
+        if (!per.includes(u.stato)) continue;
+        const ripescata = f.ripescateCodici.includes(u.stato);
+        const k = f.gironi.findIndex((g) => g.squadre.includes(u.stato));
+        const pos = classifiche[k]?.find((x) => x.codice === u.stato)?.posizione;
+        const gn = f.gironi[k].nome, dove = gn ? `nel girone ${gn}` : 'nel girone';
+        const base = { fase: f.nome, posizione: pos, chiave: f.indice };
+        if (pos === 1) this._traguardo('primoGirone', u.stato, { ...base, girone: gn, descrizione: `Primo ${dove}` });
+        this._traguardo('gironeSuperato', u.stato, { ...base, girone: gn, descrizione: `Superato il girone (${f.nome.toLowerCase()})` });
+        if (ripescata) this._traguardo('ripescato', u.stato, { ...base, descrizione: 'Ripescato fra le migliori' });
+        if (prossima?.tipo === 'gironi') this._traguardo('qualificato', u.stato, { fase: f.nome, ripescata, posizione: pos, descrizione: `Qualificato alla ${prossima.nome.toLowerCase()}` });
+        else if (prossima?.tipo === 'eliminazione') {
+          this._traguardo('tabellone', u.stato, { fase: f.nome, ripescata, posizione: pos, descrizione: 'Nel tabellone a eliminazione diretta' });
+          this._turnoRaggiunto(u.stato, prossima.squadre, prossima.nome);
+        }
+      }
       this._emetti('faseFinita', f);
       this._costruisciFase(f.indice + 1, per);
       if (!this.d.piano[f.indice + 1]) { this._fine(per); return; }
@@ -742,6 +790,10 @@ export class Torneo {
   }
   _fine(ordine) {
     if (this.storico && ordine[0]) try { this.storico.titolo(ordine[0]); } catch {}
+    // il podio lo premia il gameplay con premiazione(podio): qui resta solo nell'elenco del torneo
+    ['campione', 'secondo', 'terzo'].forEach((tipo, k) => {
+      if (ordine[k]) this._traguardo(tipo, ordine[k], { posizione: k + 1, podio: true, descrizione: ['Campione!', 'Secondo posto', 'Terzo posto'][k] });
+    });
     this.d.finito = true; this.d.podio = ordine.slice(0, 3);
     this.d.terminato = new Date().toISOString();
     this._emetti('fine', this.riepilogo());

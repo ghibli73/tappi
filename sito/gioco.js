@@ -11,8 +11,9 @@ import * as inni from './gioco-inni.js';
 import * as V from './gioco-vibra.js';
 import * as SF from './gioco-sfida.js';
 import * as TU from './gioco-tutorial.js';
-import { creaMoviola } from './gioco-moviola.js';
-import { creaCarriera } from './gioco-carriera.js';
+import { creaMoviola, creaReel, nomeEvento } from './gioco-moviola.js';
+import * as CR from './gioco-carriera.js';
+const { creaCarriera } = CR;
 import * as ST from './gioco-stile.js';
 // transizione fra schermate con il suo suono
 const passa = (tipo, fn) => ST.transizione(tipo, fn, { suono: (t) => suoni.transizione?.(t) });
@@ -703,7 +704,7 @@ function fineLancioDopo() {
   // con un evento grande parla il tabellone: niente riquadro in mezzo allo schermo
   if (!(amb.tabellone?.evento && eventiTiro.some((e) => e.grande))) avviso(`${t.g.nome}: ${d == null ? 'fuori!' : fmt(d)}${punto ? `\n${punto}` : ''}`, 1700);
   ultimoTiro = { nome: t.g.nome, stato: t.g.elemento, distanza: d, testo: fmt(d) };
-  moviola.fine(eventiTiro, { nome: t.g.nome, attivo: t.id });
+  moviola.fine(eventiTiro, { nome: t.g.nome, attivo: t.id, testoDistanza: d == null ? 'FUORI' : fmt(d) });
   P.fase = 'attesa';
   vista('alto');
   regia.accoda(eventiTiro); // gli eventi grandi portano la camera sul tabellone
@@ -874,6 +875,8 @@ $('apriCampionati').onclick = async () => {
     set,
     persone: umani.filter((r) => r.set === set).map((r, i) => ({ nome: r.nome.trim() || elementoSet(r.set, r.elemento)?.nome || NOMI_DEFAULT[i], stato: r.elemento })),
     giocaPartita,
+    // punti carriera per i traguardi nei tornei (qualificazioni, gironi, tabellone, turni)
+    traguardo: (e) => { try { premiaTraguardo(e); } catch (err) { console.error(err); } },
     // cerimonia sul podio con l'inno del campione, da chiamare solo a fine torneo
     premiazione: async (podio) => {
       const menu = !$('menu').hidden;
@@ -979,20 +982,108 @@ async function apriMoviola(clip) {
   for (const t of P.tappi) if (!nelClip.has(t.id) && t.mesh.visible) { t.mesh.visible = false; mvStato.nascosti.push(t); }
   for (const s of ['fineManche', 'potenza', 'aiuto', 'elastici']) $(s).hidden = true;
   $('turno').style.visibility = 'hidden'; $('hud').hidden = true;
-  $('moviolaUI').hidden = false; $('mvStato').textContent = clip.info?.nome ? `Tiro di ${clip.info.nome}` : '';
+  $('moviolaUI').hidden = false; $('mvStato').textContent = clip.info?.nome ? `Tiro di ${clip.info.nome}` : ''; $('mvInq').textContent = ''; aggiornaPulsanteCam();
   tele.zitto();
   await riproduciMoviola();
 }
+// camere della moviola (amb.telecamera.moviola): 'auto' = regia che stacca da sola
+const CAMERE_MV = [['auto', '🎥 Regia'], ['dietro', '🎥 Dietro'], ['laterale', '🎥 Di lato'], ['muro', '🎥 Dal muro'], ['alto', '🎥 Drone'], ['tv', '🎥 TV']];
+const NOMI_CAM = { dietro: 'CAMERA DIETRO', laterale: 'CAMERA LATERALE', muro: 'CAMERA MURO', alto: 'DRONE', tv: 'CAMERA TV' };
+let camMv = 0;
+const multicamera = () => typeof tc?.moviola === 'function';
+function camMoviola(tipo, m, suStacco) {
+  if (!m) return;
+  if (multicamera()) { try { vista('lancio'); tc.moviola(tipo, m, { taglio: true, suStacco }); return; } catch (e) { console.error(e); } }
+  vista('lancio'); segui(m);
+}
+// regia mia sul tempo del clip: dietro → di lato → dal muro → drone a tappo fermo (ogni inquadratura almeno 0,7 s veri)
+function creaRegia(m, suStacco) {
+  let attuale = null, da = 0;
+  const metti = (tipo) => { attuale = tipo; da = performance.now(); camMoviola(tipo, m, suStacco); };
+  return (t, durata) => {
+    if (!m) return;
+    const z = m.position.z;
+    let voluta = t > durata - 0.35 ? 'alto' : z > zMuro - 0.75 ? 'muro' : z > 0.75 ? 'laterale' : 'dietro';
+    if (attuale === 'alto') voluta = 'alto';
+    if (!attuale) return metti(voluta);
+    if (voluta !== attuale && performance.now() - da > 700) metti(voluta);
+  };
+}
+function aggiornaPulsanteCam() { $('mvCam').textContent = CAMERE_MV[camMv][1]; $('mvCam').hidden = !multicamera(); }
 async function riproduciMoviola() {
   const m = meshPerId(mvStato?.clip.attivo);
-  vista('lancio'); if (m) segui(m);
-  await moviola.riproduci(mvStato.clip, { mesh: meshPerId });
-  if (P.fase === 'moviola') vista('alto');
+  const etichetta = (tipo) => { if (mvStato && !mvStato.reel) $('mvInq').textContent = NOMI_CAM[tipo] || ''; };
+  const tipo = CAMERE_MV[camMv][0];
+  const regia = tipo === 'auto' && multicamera() ? creaRegia(m, etichetta) : null;
+  if (!regia) camMoviola(tipo, m, etichetta);
+  await moviola.riproduci(mvStato.clip, { mesh: meshPerId, attesaIniziale: 0.3, aOgniPasso: (t, d) => { if (CAMERE_MV[camMv][0] === 'auto') regia?.(t, d); } });
+  if (P.fase === 'moviola' && !mvStato?.reel) vista('alto');
 }
+$('mvCam').onclick = () => {
+  if (!mvStato || mvStato.reel) return;
+  camMv = (camMv + 1) % CAMERE_MV.length; aggiornaPulsanteCam();
+  if (moviola.inRiproduzione && CAMERE_MV[camMv][0] !== 'auto') camMoviola(CAMERE_MV[camMv][0], meshPerId(mvStato.clip.attivo));
+  else riproduciMoviola();
+};
+
+// Reel verticale 9:16 per Instagram: tiro in diretta da camera TV, poi moviola con la regia multicamera, poi la distanza.
+let disegnoReel = null;
+async function faiReel() {
+  if (!mvStato || mvStato.reel || $('mvReel').disabled) return;
+  const clip = mvStato.clip, m = meshPerId(clip.attivo);
+  const sorg = renderer.domElement;
+  const grande = sorg.width >= 700;
+  let audio = null; try { audio = suoni.contestoAudio?.(); } catch {}
+  const reel = creaReel({ sorgente: sorg, larghezza: grande ? 1080 : 720, altezza: grande ? 1920 : 1280, logo: 'logo-512.png', audio });
+  const evento = nomeEvento(clip.eventi);
+  const info = { ...clip.info, evento };
+  const st = { fase: 'apertura', k: 0, info, camera: '', evento: '' };
+  mvStato.reel = true;
+  for (const b of ['mvReel', 'mvVideo', 'mvRivedi', 'mvCam']) $(b).disabled = true;
+  $('mvStato').textContent = '🔴 Registro il Reel… (circa 15 secondi)'; $('mvInq').textContent = '';
+  moviola.ferma();
+  try {
+    const v = await reel.registra(async () => {
+      disegnoReel = () => reel.disegna(st);
+      // 1) titolo, poi il tiro a velocità vera dalla camera TV
+      camMoviola('tv', m, (tipo) => { st.camera = NOMI_CAM[tipo] || ''; });
+      try { suoni.transizione?.('rotola'); } catch {}
+      await moviola.riproduci(clip, { mesh: meshPerId, velocita: 1, attesaIniziale: 1.4, attesaFinale: 0.3,
+        aOgniPasso: (t) => { if (t < 0) { st.fase = 'apertura'; st.k = 1 + t / 1.4; } else { st.fase = 'moviola'; st.titolo = 'IN DIRETTA'; } } });
+      if (!mvStato) return;
+      // 2) moviola al rallentatore con la regia
+      st.titolo = 'MOVIOLA ×0,35';
+      const regiaReel = creaRegia(m, (tipo) => { st.camera = NOMI_CAM[tipo] || ''; });
+      st.fase = 'moviola';
+      let tEv = null;
+      await moviola.riproduci(clip, { mesh: meshPerId, velocita: 0.35, attesaIniziale: 0.2, attesaFinale: 0.8,
+        aOgniPasso: (t, durata) => {
+          regiaReel(t, durata);
+          if (evento && t > durata * 0.8) { if (tEv == null) { tEv = performance.now(); try { suoni.spettacolo?.(clip.eventi.find((x) => nomeEvento([x])) || 'perfetto', 0.8); } catch {} } st.evento = evento; st.tEvento = (performance.now() - tEv) / 1000; }
+        } });
+      if (!mvStato) return;
+      // 3) chiusura con la distanza
+      st.evento = ''; st.fase = 'chiusura';
+      const t0 = performance.now();
+      await new Promise((ok) => { const f = () => { st.k = Math.min(1, (performance.now() - t0) / 2400); if (st.k >= 1 || !mvStato) ok(); else requestAnimationFrame(f); }; f(); });
+    });
+    if (!v) { $('mvStato').textContent = 'Su questo telefono non si può registrare il video'; return; }
+    const SV = await import('./gioco-salvataggi.js');
+    const r = await SV.salvaFile(v.blob, `tappi-reel-${Date.now()}.${v.estensione}`);
+    $('mvStato').textContent = r === 'scaricato' ? `Reel salvato nei download${v.mp4 ? '' : ' (formato webm)'}` : r === 'annullato' ? '' : r === 'no' ? 'Non sono riuscito a salvare il Reel' : 'Reel pronto';
+  } catch (e) { console.error(e); $('mvStato').textContent = 'Non sono riuscito a fare il Reel'; }
+  finally {
+    disegnoReel = null;
+    if (mvStato) mvStato.reel = false;
+    for (const b of ['mvReel', 'mvVideo', 'mvRivedi', 'mvCam']) $(b).disabled = false;
+    if (P.fase === 'moviola') vista('alto');
+  }
+}
+$('mvReel').onclick = () => faiReel();
 function chiudiMoviola(subito = false) {
   if (!mvStato) return;
-  moviola.ferma();
   const st = mvStato; mvStato = null;
+  moviola.ferma(); disegnoReel = null;
   $('moviolaUI').hidden = true; $('turno').style.visibility = ''; if (P.fase === 'moviola' && st.fase !== 'menu') $('hud').hidden = false;
   for (const t of st.nascosti) t.mesh.visible = true;
   // i tappi tornano dove li ha lasciati la fisica
@@ -1014,12 +1105,14 @@ $('fmMoviola').onclick = () => apriMoviola(moviola.migliore);
 $('mvChiudi').onclick = () => chiudiMoviola();
 $('mvRivedi').onclick = () => { if (mvStato && !moviola.inRiproduzione) riproduciMoviola(); };
 $('mvVideo').onclick = async () => {
-  if (!mvStato || $('mvVideo').disabled) return;
+  if (!mvStato || mvStato.reel || $('mvVideo').disabled) return;
   $('mvVideo').disabled = true; $('mvStato').textContent = '🔴 Registro il video…';
   try {
     moviola.ferma();
-    const m = meshPerId(mvStato.clip.attivo); vista('lancio'); if (m) segui(m);
-    const v = await moviola.video(renderer.domElement, mvStato.clip, { mesh: meshPerId });
+    const mm = meshPerId(mvStato.clip.attivo), tipo = CAMERE_MV[camMv][0];
+    const rg = tipo === 'auto' && multicamera() ? creaRegia(mm) : null;
+    if (!rg) camMoviola(tipo, mm);
+    const v = await moviola.video(renderer.domElement, mvStato.clip, { mesh: meshPerId, aOgniPasso: rg });
     if (!v) { $('mvStato').textContent = 'Su questo telefono non si può registrare il video'; return; }
     const SV = await import('./gioco-salvataggi.js');
     const r = await SV.salvaFile(v.blob, `tappi-moviola-${Date.now()}.${v.estensione}`);
@@ -1166,6 +1259,18 @@ function premiaTorneo(podio) {
   const nuovi = carriera.premia(`torneo${mio.posto}`, undefined, mio.nome);
   if (nuovi.length) setTimeout(() => avviso(`Sbloccato: ${nuovi.map((x) => x.nome).join(', ')}!`, 3500), 400);
   else avviso(`+${{ 1: 3, 2: 2, 3: 1 }[mio.posto]} ⭐ in carriera`, 2500);
+  disegnaScelteCampo(); etichetteNovita();
+  return nuovi;
+}
+function premiaTraguardo(e) {
+  if (!e?.tipo) return [];
+  const quante = CR.STELLE_TRAGUARDO[e.tipo] ?? 0;
+  if (!quante) return [];
+  const nuovi = carriera.premia(`traguardo:${e.tipo}`, quante, e.descrizione || e.titolo || e.tipo, e.id || `${e.torneo}:${e.tipo}:${e.fase ?? ''}`);
+  if (nuovi == null) return []; // già premiato
+  const nome = e.titolo || CR.NOMI_TRAGUARDO[e.tipo] || e.tipo;
+  if (nuovi.length) avviso(`${nome}: +${quante} ⭐\nSbloccato: ${nuovi.map((x) => x.nome).join(', ')}!`, 3500);
+  else avviso(`${nome}: +${quante} ⭐ in carriera`, 2500);
   disegnaScelteCampo(); etichetteNovita();
   return nuovi;
 }
@@ -1328,6 +1433,7 @@ function ciclo() {
   try { amb.aggiorna?.(dt); } catch (e) { console.error(e); }
   aggiornaCamera(dt);
   if (amb.render) { try { amb.render(); } catch (e) { console.error(e); renderer.render(scene, camera); } } else renderer.render(scene, camera);
+  if (disegnoReel) { try { disegnoReel(); } catch (e) { console.error(e); } } // subito dopo il render: il canvas WebGL è ancora pieno
   for (const e of document.querySelectorAll('.etichetta')) {
     v.copy(e._mesh.position); v.y += 0.02; v.project(camera);
     e.style.left = `${(v.x + 1) / 2 * innerWidth}px`; e.style.top = `${(1 - v.y) / 2 * innerHeight}px`;
@@ -1368,7 +1474,8 @@ if (!new URLSearchParams(location.search).has('stanza') && !new URLSearchParams(
     vista('lancio');
     if (P.fase !== 'menu') return;
     // al primo avvio parte il tutorial (tre lanci guidati); poi sempre il menu
-    if (!TU.fatto()) avviaTutorial(); else { $('menu').hidden = false; mostraSetup(false); }
+    const reteAperta = (() => { const r = document.getElementById('rete'); return r && !r.hidden && r.offsetParent !== null; })();
+    if (!TU.fatto() && !P.rete && !reteAperta) avviaTutorial(); else { $('menu').hidden = false; mostraSetup(false); }
   });
 }
 

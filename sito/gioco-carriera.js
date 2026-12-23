@@ -6,6 +6,10 @@
 
 const CHIAVE = 'tappi-carriera';
 export const STELLE = { torneo1: 3, torneo2: 2, torneo3: 1, sfida: 1 };
+// traguardi nei tornei (li manda campionati-ui.js con opz.traguardo): una volta sola per torneo e per fase
+export const STELLE_TRAGUARDO = { qualificato: 2, primoGirone: 1, gironeSuperato: 1, ripescato: 1, tabellone: 1, ottavi: 1, quarti: 1, semifinale: 1, finale: 1, trentaduesimi: 0, sedicesimi: 0 };
+export const NOMI_TRAGUARDO = { qualificato: 'Qualificato', primoGirone: 'Primo nel girone', gironeSuperato: 'Girone superato', ripescato: 'Ripescato',
+  tabellone: 'Eliminazione diretta', ottavi: 'Agli ottavi', quarti: 'Ai quarti', semifinale: 'In semifinale', finale: 'In finale' };
 const PASSO = 3;
 const LIBERI_LEGNI = ['faggio', 'acero'];
 
@@ -42,10 +46,16 @@ export function creaCarriera({ arene = [], legni = [], varianti = [] } = {}) {
   const sbloccato = (tipo, id) => liberi.has(`${tipo}:${id}`) || (fila.find((x) => x.tipo === tipo && x.id === id)?.costo ?? 0) <= d.stelle;
   const costo = (tipo, id) => (sbloccato(tipo, id) ? 0 : fila.find((x) => x.tipo === tipo && x.id === id)?.costo ?? 0);
 
-  /** Aggiunge stelle; ritorna gli oggetti appena sbloccati. */
-  function premia(motivo, quante = STELLE[motivo] ?? 1, dettaglio = '') {
+  /** Aggiunge stelle; ritorna gli oggetti appena sbloccati (null se chiave era già stata premiata). */
+  function premia(motivo, quante = STELLE[motivo] ?? 1, dettaglio = '', chiave = null) {
     if (!quante) return [];
     d = leggi(); // un altro pezzo del gioco può averla cambiata
+    if (chiave) {
+      d.premiati = d.premiati || [];
+      if (d.premiati.includes(chiave)) return null;
+      d.premiati = [...d.premiati, chiave].slice(-400);
+      if (motivo.startsWith('traguardo')) d.traguardi = (d.traguardi || 0) + 1;
+    }
     const prima = d.stelle;
     d.stelle += quante;
     d.storia = [...(d.storia || []), { data: new Date().toISOString(), motivo, stelle: quante, dettaglio }].slice(-60);
@@ -70,8 +80,9 @@ export function creaCarriera({ arene = [], legni = [], varianti = [] } = {}) {
     el.innerHTML = `<div class="scheda">
       <h2 style="font-size:28px">Carriera</h2>
       <p style="font-size:22px;margin:4px 0"><b>${d.stelle} ⭐</b></p>
-      <p class="piccolo">Tornei vinti ${t.vinti || 0} · secondi ${t.secondi || 0} · terzi ${t.terzi || 0} · sfide del giorno ${d.sfide || 0}</p>
+      <p class="piccolo">Tornei vinti ${t.vinti || 0} · secondi ${t.secondi || 0} · terzi ${t.terzi || 0} · traguardi ${d.traguardi || 0} · sfide del giorno ${d.sfide || 0}</p>
       <p>Torneo vinto <b>3 ⭐</b>, secondo posto <b>2 ⭐</b>, terzo <b>1 ⭐</b>, sfida del giorno <b>1 ⭐</b>.
+      Nei tornei valgono anche i traguardi: qualificazione <b>2 ⭐</b>; primo nel girone, girone superato, ripescaggio, accesso all'eliminazione diretta, ottavi, quarti, semifinale e finale <b>1 ⭐</b> ciascuno.
       ${prossimo ? `Prossimo sblocco: <b>${esc(prossimo.nome)}</b> a ${prossimo.costo} ⭐.` : 'Hai sbloccato tutto!'}</p>
       ${fila.length ? `<ul style="list-style:none;padding:0;margin:10px 0">${voci}</ul>` : ''}
       <div class="riga-btn"><button id="crChiudi">Chiudi</button></div></div>`;
