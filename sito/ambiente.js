@@ -1085,7 +1085,7 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
       if (presAtt !== a) return;
       g.forEach((x, i) => {
         const { gruppo, tappo } = creaTappoGigante({ set: x.set ?? 'stati', stato: x.stato ?? x.bandiera }, R);
-        const xC = (i - (n - 1) / 2) * passo;
+        const xC = ((n - 1) / 2 - i) * passo; // il primo a sinistra guardando dal lancio, come sul tabellone
         gruppo.visible = false;
         gruppoSegni.add(gruppo);
         a.caps.push({ gruppo, tappo, x: xC, R, t0: 0.1 * D + i * a.slot });

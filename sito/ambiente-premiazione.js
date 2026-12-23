@@ -66,7 +66,7 @@ export function creaTappoGigante(g, raggio) {
   if (t) {
     const s = raggio / t.raggio;
     t.mesh.scale.setScalar(s);
-    t.mesh.rotation.x = -Math.PI / 2;           // faccia verso -z (verso il pubblico e la camera)
+    t.mesh.rotation.set(-Math.PI / 2, Math.PI, 0);          // faccia verso -z (verso il pubblico e la camera)
     t.mesh.position.set(0, 0, t.altezza * s / 2);
     avvolto.add(t.mesh);
   } else {
