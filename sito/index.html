@@ -99,6 +99,9 @@ td.n,th.n{text-align:right}
 #moviolaUI[hidden]{display:none}
 #moviolaUI .mv-rec{align-self:flex-start;background:#000b;color:#fff;font:400 20px "Lilita One",sans-serif;letter-spacing:1px;padding:6px 14px;border-radius:999px}
 #moviolaUI .mv-rec::first-letter{color:#ff4d4d}
+#allenaUI{position:fixed;left:10px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 120px);z-index:6;display:flex;flex-direction:column;gap:8px}
+#allenaUI[hidden]{display:none}
+#allenaUI button{padding:8px 12px;min-height:44px;font-size:15px}
 #moviolaUI .mv-su{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #moviolaUI #mvCam{pointer-events:auto;padding:8px 12px;min-height:44px;font-size:16px}
 #moviolaUI #mvInq{margin:6px 0 0;color:#ffd84a;font:400 18px "Lilita One",sans-serif;letter-spacing:1px;text-shadow:0 1px 3px #000}
@@ -211,6 +214,8 @@ td,th{border-bottom:1px dashed #c9b88d}
       <button class="tile" id="apriClassifica"><span class="ico" aria-hidden="true">📊</span>Classifiche</button>
       <button class="tile" id="apriRegole"><span class="ico" aria-hidden="true">📖</span>Come si gioca</button>
       <button class="tile" id="apriSfida"><span class="ico" aria-hidden="true">📅</span>Sfida del giorno<small id="sfidaSerie" class="badge"></small></button>
+      <button class="tile" id="apriAllenamento"><span class="ico" aria-hidden="true">🎯</span>Allenamento</button>
+      <button class="tile" id="apriAmici"><span class="ico" aria-hidden="true">👥</span>Torneo fra amici</button>
       <button class="tile" id="apriCarriera"><span class="ico" aria-hidden="true">⭐</span>Carriera<small id="carrieraStelle" class="badge"></small></button>
     </div>
     <div class="impostazioni">
@@ -231,6 +236,7 @@ td,th{border-bottom:1px dashed #c9b88d}
     </div>
     <label class="campo" id="campoLegno" hidden><span>Tavola</span><select id="legno"></select></label>
     <label class="campo" id="campoArena" hidden><span>Campo</span><select id="arena"></select></label>
+    <label class="campo"><span>Partita</span><select id="serieSel"><option value="1">Partita singola</option><option value="3">Serie al meglio di 3</option><option value="5">Serie al meglio di 5</option></select></label>
     <button class="grande" id="setupGioca">Gioca</button>
   </div>
 </div>
@@ -297,6 +303,7 @@ td,th{border-bottom:1px dashed #c9b88d}
   <div class="scheda">
     <p class="piccolo" style="margin:0">Partita finita</p>
     <h2 class="vincitore" id="fpVincitore"></h2>
+    <p id="fpSerie" class="piccolo" style="margin:0 0 6px;font-weight:800" hidden></p>
     <table><thead><tr><th>Giocatore</th><th class="n">Punti</th><th class="n">Tappo migliore</th></tr></thead><tbody id="fpCorpo"></tbody></table>
     <div class="riga-btn"><button id="tornaTorneo" hidden>Torna al torneo</button><button id="rivincita">Rivincita</button><button class="sec" id="classificaFine">Classifiche</button><button class="sec" id="tornaMenu">Menu</button></div>
   </div>

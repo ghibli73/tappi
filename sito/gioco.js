@@ -270,6 +270,10 @@ function disegnaSfida() {
 const mostraSetup = (si) => { $('home').hidden = !!si; $('setup').hidden = !si; $('menu').scrollTop = 0; };
 $('sfida').onclick = () => mostraSetup(true);
 $('setupIndietro').onclick = () => mostraSetup(false);
+const CHIAVE_SERIE = 'tappi-serie';
+let sceltaSerie = (() => { try { return localStorage.getItem(CHIAVE_SERIE) || '1'; } catch { return '1'; } })();
+$('serieSel').value = sceltaSerie;
+$('serieSel').onchange = (e) => { sceltaSerie = e.target.value; try { localStorage.setItem(CHIAVE_SERIE, sceltaSerie); } catch {} };
 $('setupGioca').onclick = () => passa('rotola', () => { mostraSetup(false); iniziaPartita(); });
 
 function disegnaMenu() {
@@ -416,15 +420,22 @@ function creaGiocatori(lista = righe) {
 // Pari al millesimo, o tutti fuori: spareggio con un tappo a testa, finché qualcuno prende il punto.
 const TAPPI_MANO = LANCI;
 
-function iniziaPartita(lista) {
+function iniziaPartita(lista, { rivincita = false } = {}) {
   if (!Array.isArray(lista)) { P.torneo = null; P.rete = null; lista = righe; }
+  if (P.torneo || P.rete) P.serie = null;
+  else if (!rivincita || !P.serie || P.serie.finita) {
+    const n = Number(sceltaSerie) || 1;
+    P.serie = n > 1 ? { meglioDi: n, vinte: {}, partita: 1, finita: false } : null;
+  } else P.serie.partita++;
+  P.allenamento = null;
   P.giocatori = creaGiocatori(lista);
   preparaTavola();
   regia.svuota();
   P.fase = 'inizio'; ultimoTiro = null; P.manche = 0; P.extra = false; P.corrente = null; P.esito = null;
   for (const g of P.giocatori) g.puntiMano = 0;
-  P.primo = P.giocatori[0];
+  P.primo = P.giocatori[rivincita && P.primoRivincita != null ? P.primoRivincita : 0] || P.giocatori[0];
   P.id = reg.inizia(P.giocatori) ?? `p${Date.now()}`;
+  if (P.serie) setTimeout(() => avviso(`Partita ${P.serie.partita} · al meglio di ${P.serie.meglioDi}${P.serie.partita > 1 ? `\n${punteggioSerie()}` : ''}`, 2200), 300);
   for (const s of ['menu', 'finePartita', 'fineManche']) $(s).hidden = true;
   try { amb.pubblico?.bandiere?.([...new Set(P.giocatori.filter((g) => g.set === 'stati').map((g) => g.elemento))]); } catch {}
   // ingresso dei giocatori come in TV (ambiente), poi la prima mano; un tocco lo salta
@@ -467,7 +478,7 @@ function nuovaMano(partecipanti, tappiAtesta) {
   P.corrente = null;
   moviola.azzera();
   aggiornaHud();
-  if (P.tutorial || P.sfida) { P.ultimoDiTurno = null; setTimeout(prossimoTurno, 900); return; }
+  if (P.tutorial || P.sfida || P.allenamento) { P.ultimoDiTurno = null; setTimeout(prossimoTurno, 900); return; }
   avviso(P.manche === 1 ? `Si gioca a ${OBIETTIVO} punti. ${tappiAtesta} tappi a testa, lancia chi è dietro` : `Mano ${P.manche}`, 2000);
   if (P.manche === 1) parla({ tipo: 'inizio', sottotitolo: partecipanti.map((g) => g.nome).join(' contro '), punti: OBIETTIVO });
   else parla({ tipo: 'mano', punti: P.manche });
@@ -549,6 +560,7 @@ function prossimoTurno() {
 
 // Regola: ogni tiro con un elastico diverso, in tutta la partita (dopo averli usati tutti e 5 si ricomincia).
 function vietati(g) {
+  if (P.allenamento) return new Set(); // in allenamento ogni elastico quante volte vuoi
   if (g.usati.size >= DUREZZE.length) g.usati.clear();
   return g.usati;
 }
@@ -710,12 +722,14 @@ function fineLancioDopo() {
   regia.accoda(eventiTiro); // gli eventi grandi portano la camera sul tabellone
   aggiornaHud();
   if (P.tutorial) { setTimeout(() => regia.dopoGrandi(() => tutorialDopoTiro(P.tiriFatti, d)), 1500); return; }
+  if (P.allenamento) { registraAllenamento(t, d); setTimeout(() => regia.dopoGrandi(prossimoTurno), 1400); return; }
   setTimeout(() => regia.dopoGrandi(prossimoTurno), 2000);
 }
 
 function fineMano() {
   if (P.tutorial) { fineTutorial(); return; }
   if (P.sfida) { fineSfida(); return; }
+  if (P.allenamento) { avviso('Altri 5 tappi', 1200); nuovaMano(P.giocatori, TAPPI_MANO); return; }
   P.fase = 'fineManche'; P.corrente = null;
   const r = calcolaPunti();
   for (const g of P.partecipanti) { g.puntiMano = r.per[g.id] ?? 0; g.punti += g.puntiMano; }
@@ -780,6 +794,13 @@ function finePartita(v) {
   aggiornaTabellone();
   $('hud').hidden = true; $('potenza').hidden = $('aiuto').hidden = $('elastici').hidden = true;
   reg.fine(v, P.giocatori);
+  // rivincita con un tocco: la prossima la comincia chi ha fatto meno punti
+  P.primoRivincita = [...P.giocatori].sort((a, b) => a.punti - b.punti)[0]?.indice ?? 0;
+  if (P.serie && !P.torneo && !P.rete) {
+    P.serie.vinte[v.indice] = (P.serie.vinte[v.indice] || 0) + 1;
+    if (P.serie.vinte[v.indice] >= Math.ceil(P.serie.meglioDi / 2)) { P.serie.finita = true; P.serie.campione = v.indice; }
+    else { mostraFinePartita(v); return; } // la premiazione solo a serie finita
+  }
   // nei tornei la premiazione si fa solo alla fine del torneo (la chiama campionati-ui.js con premiazione())
   if (P.torneo) { mostraFinePartita(v); return; }
   cerimonia(v).then(() => { if (P.fase === 'fine') mostraFinePartita(v); });
@@ -822,14 +843,22 @@ async function cerimoniaPodio(podio) {
   }
 }
 
+function punteggioSerie() {
+  if (!P.serie) return '';
+  return P.giocatori.map((g) => `${g.nome} ${P.serie.vinte[g.indice] || 0}`).join(' – ');
+}
 function mostraFinePartita(v) {
-  $('fpVincitore').innerHTML = `${riga(v)} vince!`;
+  const sr = P.serie && !P.torneo && !P.rete ? P.serie : null;
+  $('fpVincitore').innerHTML = sr ? (sr.finita ? `🏆 ${riga(v)} vince la serie!` : `${riga(v)} vince la partita ${sr.partita}`) : `${riga(v)} vince!`;
+  $('fpSerie').hidden = !sr;
+  if (sr) $('fpSerie').textContent = `Serie al meglio di ${sr.meglioDi}: ${punteggioSerie()}`;
   const ord = [...P.giocatori].sort((a, b) => b.punti - a.punti || migliore(a) - migliore(b));
   $('fpCorpo').innerHTML = ord.map((g) => `<tr><td>${riga(g)}</td><td class="n">${g.punti}</td><td class="n">${esc(fmt(g.distanze.length ? migliore(g) : null))}</td></tr>`).join('');
   const torneo = !!P.torneo;
   $('rivincita').hidden = $('tornaMenu').hidden = torneo;
   if (P.rete) $('rivincita').textContent = P.rete.azioni?.rivincita ? 'Rivincita' : 'Chiedi la rivincita';
-  else $('rivincita').textContent = 'Rivincita';
+  else $('rivincita').textContent = sr ? (sr.finita ? 'Nuova serie' : `Partita ${sr.partita + 1} ▶`) : 'Rivincita ▶';
+  if (P.amici) { $('rivincita').hidden = true; $('tornaTorneo').textContent = 'Torna al tabellone'; } else $('tornaTorneo').textContent = 'Torna al torneo';
   $('tornaTorneo').hidden = !torneo;
   $('finePartita').hidden = false;
 }
@@ -894,6 +923,7 @@ $('apriCampionati').onclick = async () => {
 function tornaAlMenu() {
   if (P.fase === 'moviola') chiudiMoviola(true);
   P.tutorial = null; P.sfida = null; tutorial.chiudi();
+  chiudiAllenamento();
   try { amb.pubblico?.silenzio?.(false); amb.presentazione?.salta?.(); } catch {}
   P.fase = 'menu';
   regia.svuota();
@@ -907,7 +937,7 @@ function tornaAlMenu() {
 }
 $('gioca').onclick = () => passa('rotola', () => iniziaPartita());
 $('rivincita').onclick = () => {
-  if (!P.rete) { iniziaPartita(); return; }
+  if (!P.rete) { passa('rotola', () => iniziaPartita(undefined, { rivincita: true })); return; }
   if (P.rete.azioni?.rivincita) P.rete.azioni.rivincita();
   else { try { P.rete.partita.chiediRivincita(); } catch (e) { console.error(e); } $('rivincita').textContent = 'Rivincita chiesta…'; }
 };
@@ -1243,6 +1273,220 @@ async function fineSfidaMenu(sf) {
 }
 $('apriSfida').onclick = () => passa('rotola', () => avviaSfida());
 
+// ---------------------------------------------------------------- allenamento libero (richiesta della persona)
+// Tiri senza avversario contro un bersaglio (una linea sulla tavola a una certa distanza dal muro), elastici liberi,
+// statistiche per elastico salvate in 'tappi-allenamento'. Ogni 5 tappi la pista si svuota.
+const CHIAVE_ALL = 'tappi-allenamento';
+const BERSAGLI = [0.025, 0.12, 0.35, 0.75, 1.5];
+const testoBersaglio = (b) => (b == null ? '' : b < 0.05 ? 'fascia da 3' : b < 1 ? `${Math.round(b * 100)} cm` : `${String(b).replace('.', ',')} m`);
+const leggiAll = () => { try { return JSON.parse(localStorage.getItem(CHIAVE_ALL)) || {}; } catch { return {}; } };
+let allenaBersaglio = null, allenaUI = null;
+function disegnaBersaglio(b) {
+  if (!allenaBersaglio) {
+    const gr = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: 0x18e0ff, transparent: true, opacity: 0.85, depthWrite: false });
+    const linea = new THREE.Mesh(new THREE.PlaneGeometry(larghezza * 0.96, 0.006), mat); linea.rotation.x = -Math.PI / 2;
+    const anello = new THREE.Mesh(new THREE.RingGeometry(0.028, 0.036, 40), mat); anello.rotation.x = -Math.PI / 2;
+    gr.add(linea, anello); gr.renderOrder = 3; scene.add(gr); allenaBersaglio = gr;
+  }
+  allenaBersaglio.visible = true;
+  allenaBersaglio.position.set(0, 0.0015, zMuro - b);
+}
+function avviaAllenamento() {
+  const io = ioPrimo();
+  P.tutorial = null; P.sfida = null; P.serie = null; P.torneo = null; P.rete = null;
+  const d = leggiAll();
+  P.allenamento = { bersaglio: BERSAGLI.includes(d.bersaglio) ? d.bersaglio : 0.35, tiri: 0 };
+  partitaSpeciale([{ nome: '', tipo: 'umano', set: io.set, elemento: io.elemento, variante: io.variante }], TAPPI_MANO, { id: 'allenamento' });
+  disegnaBersaglio(P.allenamento.bersaglio);
+  if (!allenaUI) {
+    allenaUI = document.createElement('div'); allenaUI.id = 'allenaUI';
+    allenaUI.innerHTML = `<button class="sec" id="alBersaglio"></button><button class="sec" id="alStat">📊 Statistiche</button>`;
+    document.getElementById('gioco').append(allenaUI);
+    allenaUI.querySelector('#alBersaglio').onclick = () => {
+      const a = P.allenamento; if (!a) return;
+      a.bersaglio = BERSAGLI[(BERSAGLI.indexOf(a.bersaglio) + 1) % BERSAGLI.length];
+      const x = leggiAll(); x.bersaglio = a.bersaglio; try { localStorage.setItem(CHIAVE_ALL, JSON.stringify(x)); } catch {}
+      disegnaBersaglio(a.bersaglio); aggiornaAllenaUI(); aggiornaHud();
+    };
+    allenaUI.querySelector('#alStat').onclick = () => apriStatAllenamento();
+  }
+  allenaUI.hidden = false; aggiornaAllenaUI();
+  avviso(`Allenamento libero: prova a fermarti sulla linea azzurra.\nElastici liberi, tiri infiniti.`, 2600);
+}
+function aggiornaAllenaUI() { if (allenaUI && P.allenamento) allenaUI.querySelector('#alBersaglio').textContent = `🎯 ${testoBersaglio(P.allenamento.bersaglio)}`; }
+function chiudiAllenamento() {
+  P.allenamento = null;
+  if (allenaBersaglio) allenaBersaglio.visible = false;
+  if (allenaUI) allenaUI.hidden = true;
+}
+function registraAllenamento(t, d) {
+  const a = P.allenamento; if (!a) return;
+  a.tiri++;
+  const el = t.tiro?.durezza ?? t.g.durezza;
+  const x = leggiAll(); x.el = x.el || {};
+  const s = x.el[el] = x.el[el] || { n: 0, fuori: 0, somma: 0, scarti: 0, migliore: null, in3: 0, in2: 0, in1: 0 };
+  s.n++;
+  const b = a.bersaglio;
+  let testo;
+  if (d == null) { s.fuori++; testo = 'Fuori!'; }
+  else {
+    const sc = b < 0.05 ? Math.max(0, d - 0.05) : Math.abs(d - b); // la fascia da 3 vale tutta
+    s.somma += d; s.scarti += sc; s.migliore = s.migliore == null ? sc : Math.min(s.migliore, sc);
+    const pt = puntiTappo(d); if (pt === 3) s.in3++; else if (pt === 2) s.in2++; else if (pt === 1) s.in1++;
+    testo = sc < 0.01 ? `🎯 Centrato! ${fmt(d)}` : `${fmt(d)} dal muro · ${d - b > 0 ? 'corto' : 'lungo'} di ${fmt(sc)}`;
+    if (sc < 0.01) { try { suoni.spettacolo?.('perfetto', 0.6); } catch {} V.festa?.('perfetto'); }
+  }
+  try { localStorage.setItem(CHIAVE_ALL, JSON.stringify(x)); } catch {}
+  setTimeout(() => avviso(testo, 1600), 250);
+  aggiornaHud();
+}
+function apriStatAllenamento() {
+  const x = leggiAll(), el = x.el || {};
+  const pc = (a, n) => (n ? `${Math.round((a / n) * 100)}%` : '–');
+  const righeT = DUREZZE.map((d) => {
+    const s = el[d.id]; const dentro = s ? s.n - s.fuori : 0;
+    return `<tr><td><b>${d.id}</b> ${esc(d.nome)}</td><td class="n">${s?.n || 0}</td><td class="n">${s ? pc(s.in3, s.n) : '–'}</td><td class="n">${dentro ? esc(fmt(s.somma / dentro)) : '–'}</td><td class="n">${dentro ? esc(fmt(s.scarti / dentro)) : '–'}</td><td class="n">${s?.migliore != null ? esc(fmt(s.migliore)) : '–'}</td></tr>`;
+  }).join('');
+  const w = document.createElement('div'); w.className = 'strato'; w.style.zIndex = 30;
+  w.innerHTML = `<div class="scheda"><h2 style="font-size:26px">Statistiche di allenamento</h2>
+    <p class="piccolo">Per ogni elastico: tiri, quanti in fascia da 3, distanza media dal muro, scarto medio dal bersaglio e scarto migliore.</p>
+    <div style="overflow:auto"><table style="font-size:14px"><thead><tr><th>Elastico</th><th class="n">Tiri</th><th class="n">Fascia 3</th><th class="n">Media</th><th class="n">Scarto</th><th class="n">Migliore</th></tr></thead><tbody>${righeT}</tbody></table></div>
+    <div class="riga-btn"><button id="alChiudi">Chiudi</button><button class="sec" id="alAzzera">Azzera</button></div></div>`;
+  document.getElementById('gioco').append(w);
+  w.querySelector('#alChiudi').onclick = () => w.remove();
+  w.querySelector('#alAzzera').onclick = () => { const y = leggiAll(); delete y.el; try { localStorage.setItem(CHIAVE_ALL, JSON.stringify(y)); } catch {} w.remove(); apriStatAllenamento(); };
+}
+$('apriAllenamento').onclick = () => passa('rotola', () => avviaAllenamento());
+
+// ---------------------------------------------------------------- torneo veloce fra amici (stesso telefono)
+// Da 3 a 8 persone, eliminazione diretta con tabellone automatico (bye ai primi estratti), partite da 2 come i tornei.
+// Stato in 'tappi-amici' così si riprende se si chiude l'app. Podio: vincitore, finalista e il miglior semifinalista.
+const CHIAVE_AMICI = 'tappi-amici';
+const statiOrdinati = () => (SET.find((x) => x.id === 'stati')?.elementi || []).slice().sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
+const nomeTurno = (n) => ({ 2: 'Finale', 4: 'Semifinali', 8: 'Quarti di finale' })[n] || `Turno da ${n}`;
+let amiciUI = null;
+function salvaAmici() { try { if (P.amiciStato) localStorage.setItem(CHIAVE_AMICI, JSON.stringify(P.amiciStato)); else localStorage.removeItem(CHIAVE_AMICI); } catch {} }
+function apriAmici() {
+  if (!amiciUI) { amiciUI = document.createElement('div'); amiciUI.className = 'strato'; amiciUI.id = 'amici'; amiciUI.style.zIndex = 12; document.getElementById('gioco').append(amiciUI); }
+  if (!P.amiciStato) { try { P.amiciStato = JSON.parse(localStorage.getItem(CHIAVE_AMICI)) || null; } catch {} }
+  amiciUI.hidden = false;
+  if (P.amiciStato) disegnaTabelloneAmici(); else disegnaSetupAmici(4);
+}
+function disegnaSetupAmici(n) {
+  const stati = statiOrdinati();
+  const pref = ['IT', 'FR', 'ES', 'DE', 'BR', 'AR', 'GB', 'PT', 'NL', 'JP'].filter((c) => stati.some((s) => s.id === c));
+  const vecchi = [...amiciUI.querySelectorAll('.am-riga')].map((r) => ({ nome: r.querySelector('input').value, stato: r.querySelector('select').value }));
+  const opzioni = stati.map((s) => `<option value="${esc(s.id)}">${esc(s.nome)}</option>`).join('');
+  const righeA = Array.from({ length: n }, (_, i) => `<div class="am-riga" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+      <input type="text" maxlength="16" placeholder="Giocatore ${i + 1}" value="${esc(vecchi[i]?.nome || '')}" aria-label="Nome del giocatore ${i + 1}">
+      <select aria-label="Nazione del giocatore ${i + 1}">${opzioni}</select></div>`).join('');
+  amiciUI.innerHTML = `<div class="scheda"><div class="testa"><button class="ico-btn indietro" id="amIndietro" aria-label="Indietro">‹</button><h2>Torneo fra amici</h2></div>
+    <p class="piccolo">Da 3 a 8 persone sullo stesso telefono, a eliminazione diretta. Ognuno sceglie un nome e una nazione diversa; il telefono passa di mano a ogni tiro.</p>
+    <div id="amRighe">${righeA}</div>
+    <div class="riga-btn"><button class="sec" id="amPiu" ${n >= 8 ? 'disabled' : ''}>+ Giocatore</button><button class="sec" id="amMeno" ${n <= 3 ? 'disabled' : ''}>− Giocatore</button></div>
+    <p id="amErrore" class="piccolo" style="color:#c8221d;font-weight:800" role="status"></p>
+    <button class="grande" id="amCrea">Crea il tabellone</button></div>`;
+  amiciUI.querySelectorAll('.am-riga select').forEach((sel, i) => { sel.value = vecchi[i]?.stato || pref[i] || stati[(i * 17) % stati.length]?.id; });
+  amiciUI.querySelector('#amIndietro').onclick = () => { amiciUI.hidden = true; };
+  amiciUI.querySelector('#amPiu').onclick = () => disegnaSetupAmici(Math.min(8, n + 1));
+  amiciUI.querySelector('#amMeno').onclick = () => disegnaSetupAmici(Math.max(3, n - 1));
+  amiciUI.querySelector('#amCrea').onclick = () => {
+    const gioc = [...amiciUI.querySelectorAll('.am-riga')].map((r, i) => {
+      const stato = r.querySelector('select').value;
+      return { nome: r.querySelector('input').value.trim() || elementoSet('stati', stato)?.nome || `Giocatore ${i + 1}`, stato };
+    });
+    if (new Set(gioc.map((g) => g.stato)).size < gioc.length) { amiciUI.querySelector('#amErrore').textContent = 'Ognuno deve avere una nazione diversa.'; return; }
+    P.amiciStato = creaTabelloneAmici(gioc); salvaAmici(); disegnaTabelloneAmici();
+  };
+}
+function creaTabelloneAmici(gioc) {
+  const g = gioc.slice().sort(() => Math.random() - 0.5);
+  let size = 2; while (size < g.length) size *= 2;
+  const byes = size - g.length;
+  // i primi "byes" passano direttamente al secondo turno
+  const primo = [];
+  let k = 0;
+  for (let i = 0; i < size / 2; i++) {
+    if (i < byes) primo.push({ a: k, b: null, v: k++ });
+    else { primo.push({ a: k, b: k + 1, v: null }); k += 2; }
+  }
+  // bye sparsi nel tabellone: alterna in alto e in basso
+  const ordinati = []; for (let i = 0; i < primo.length; i++) ordinati.push(primo[i % 2 ? primo.length - 1 - (i >> 1) : i >> 1]);
+  const turni = [ordinati];
+  for (let n = ordinati.length / 2; n >= 1; n /= 2) turni.push(Array.from({ length: n }, () => ({ a: null, b: null, v: null })));
+  const st = { giocatori: g, turni, migliori: {}, campione: null, creato: Date.now() };
+  avanzaAmici(st);
+  return st;
+}
+function avanzaAmici(st) {
+  for (let r = 0; r < st.turni.length - 1; r++) st.turni[r].forEach((m, i) => {
+    if (m.v == null) return;
+    const dopo = st.turni[r + 1][i >> 1];
+    if (i % 2) dopo.b = m.v; else dopo.a = m.v;
+  });
+  const fin = st.turni[st.turni.length - 1][0];
+  if (fin.v != null) st.campione = fin.v;
+}
+function prossimaAmici(st) {
+  for (let r = 0; r < st.turni.length; r++) for (let i = 0; i < st.turni[r].length; i++) {
+    const m = st.turni[r][i];
+    if (m.v == null && m.a != null && m.b != null) return { r, i, m };
+  }
+  return null;
+}
+function disegnaTabelloneAmici() {
+  const st = P.amiciStato; if (!st) return;
+  const G = st.giocatori;
+  const nome = (i) => (i == null ? '…' : `<img src="${bandieraURL('stati', G[i].stato)}" alt="" style="width:20px;height:20px;vertical-align:-5px;margin-right:4px">${esc(G[i].nome)}`);
+  const pross = prossimaAmici(st);
+  const colonne = st.turni.map((turno, r) => `<div style="min-width:150px"><p class="piccolo" style="font-weight:800;margin:0 0 6px">${nomeTurno(turno.length * 2)}</p>
+    ${turno.map((m, i) => {
+      const bye = r === 0 && m.b == null;
+      const corr = pross && pross.r === r && pross.i === i;
+      return `<div style="background:${corr ? '#fff3c4' : '#fffaf0'};border:2px solid ${corr ? '#c8221d' : '#d8c9a3'};border-radius:12px;padding:6px 8px;margin-bottom:8px;font-size:14px;line-height:1.5">
+        <div style="font-weight:${m.v != null && m.v === m.a ? 900 : 600}">${nome(m.a)}${m.v != null && m.v === m.a ? ' ✓' : ''}</div>
+        <div style="font-weight:${m.v != null && m.v === m.b ? 900 : 600}">${bye ? '<i>passa il turno</i>' : `${nome(m.b)}${m.v != null && m.v === m.b ? ' ✓' : ''}`}</div></div>`;
+    }).join('')}</div>`).join('');
+  const testa = st.campione != null ? `<h2 class="vincitore">🏆 ${nome(st.campione)} vince il torneo!</h2>`
+    : pross ? `<p style="font-size:18px;margin:4px 0 10px"><b>${nomeTurno(st.turni[pross.r].length * 2)}</b>: ${nome(pross.m.a)} contro ${nome(pross.m.b)}</p>` : '';
+  amiciUI.innerHTML = `<div class="scheda"><div class="testa"><button class="ico-btn indietro" id="amIndietro" aria-label="Indietro">‹</button><h2>Torneo fra amici</h2></div>
+    ${testa}
+    <div style="display:flex;gap:10px;overflow-x:auto;padding-bottom:6px">${colonne}</div>
+    <div class="riga-btn">${st.campione != null ? '<button id="amNuovo">Nuovo torneo</button>' : '<button id="amGioca">Gioca la partita ▶</button>'}<button class="sec" id="amMenu">Menu</button>${st.campione == null ? '<button class="sec" id="amAnnulla">Annulla torneo</button>' : ''}</div></div>`;
+  amiciUI.querySelector('#amIndietro').onclick = amiciUI.querySelector('#amMenu').onclick = () => { amiciUI.hidden = true; };
+  const nuovo = amiciUI.querySelector('#amNuovo'); if (nuovo) nuovo.onclick = () => { P.amiciStato = null; salvaAmici(); disegnaSetupAmici(G.length); };
+  const ann = amiciUI.querySelector('#amAnnulla'); if (ann) ann.onclick = () => { if (confirm('Annullare il torneo fra amici?')) { P.amiciStato = null; salvaAmici(); disegnaSetupAmici(G.length); } };
+  const gio = amiciUI.querySelector('#amGioca'); if (gio) gio.onclick = () => giocaAmici();
+}
+async function giocaAmici() {
+  const st = P.amiciStato, pross = st && prossimaAmici(st); if (!pross) return;
+  const A = st.giocatori[pross.m.a], Bg = st.giocatori[pross.m.b];
+  amiciUI.hidden = true;
+  P.amici = true;
+  const titolo = `${nomeTurno(st.turni[pross.r].length * 2)} · ${A.nome} contro ${Bg.nome}`;
+  let ris = null;
+  await new Promise((ok) => passa('rotola', () => { ok(); }));
+  try {
+    ris = await giocaPartita({ titolo, giocatori: [{ nome: A.nome, tipo: 'umano', set: 'stati', stato: A.stato }, { nome: Bg.nome, tipo: 'umano', set: 'stati', stato: Bg.stato }] });
+  } finally { P.amici = false; }
+  if (!ris) { apriAmici(); return; } // uscito: il torneo resta lì
+  pross.m.v = ris.vincitore === A.stato ? pross.m.a : pross.m.b;
+  for (const [k, d] of Object.entries(ris.migliori || {})) if (d != null) st.migliori[k] = Math.min(st.migliori[k] ?? Infinity, d);
+  avanzaAmici(st); salvaAmici();
+  if (st.campione != null) {
+    const fin = st.turni[st.turni.length - 1][0];
+    const sec = fin.a === st.campione ? fin.b : fin.a;
+    const semi = st.turni.length >= 2 ? st.turni[st.turni.length - 2].map((m) => (m.v === m.a ? m.b : m.a)).filter((x) => x != null) : [];
+    semi.sort((x, y) => (st.migliori[st.giocatori[x].stato] ?? Infinity) - (st.migliori[st.giocatori[y].stato] ?? Infinity));
+    const podio = [st.campione, sec, semi[0]].filter((x) => x != null).map((x, i) => ({ posto: i + 1, nome: st.giocatori[x].nome, stato: st.giocatori[x].stato, set: 'stati' }));
+    $('menu').hidden = true;
+    try { await cerimoniaPodio(podio); } finally { try { amb.premiazione?.togli?.(); } catch {} vista('lancio'); $('menu').hidden = false; }
+  }
+  apriAmici();
+}
+$('apriAmici').onclick = () => apriAmici();
+
 // ---------------------------------------------------------------- carriera, impostazioni, salvataggi
 function etichetteNovita() {
   const st = SF.stato();
@@ -1314,7 +1558,8 @@ function aggiornaHud() {
   aggiornaTabellone();
   const g = P.corrente;
   const r = calcolaPunti();
-  if (P.tutorial || P.sfida) $('mancheInfo').textContent = `${P.tutorial ? 'Tutorial' : 'Sfida del giorno'} · tiro ${Math.min(P.tiriFatti + 1, P.tiriTotali)} di ${P.tiriTotali}`;
+  if (P.allenamento) $('mancheInfo').textContent = `Allenamento · ${P.allenamento.tiri} ${P.allenamento.tiri === 1 ? 'tiro' : 'tiri'} · bersaglio ${testoBersaglio(P.allenamento.bersaglio)}`;
+  else if (P.tutorial || P.sfida) $('mancheInfo').textContent = `${P.tutorial ? 'Tutorial' : 'Sfida del giorno'} · tiro ${Math.min(P.tiriFatti + 1, P.tiriTotali)} di ${P.tiriTotali}`;
   else $('mancheInfo').textContent = `Mano ${Math.max(1, P.manche)} · a ${OBIETTIVO} · ` + (r.vincitore ? `In punto: ${r.vincitore.nome}` : r.pari ? 'Pari al millesimo' : `Tiro ${Math.min(P.tiriFatti + 1, P.tiriTotali)} di ${P.tiriTotali}`);
   $('punteggi').hidden = !!amb.tabellone?.aggiorna; // il tabellone in fondo mostra già punti e tappi
   $('punteggi').innerHTML = P.giocatori.map((x) => `<span class="pillola${x === g && P.fase !== 'fineManche' ? ' attivo' : ''}">${x.bandiera ? `<img src="${x.bandiera}" alt="">` : ''}${esc(x.nome)} <b>${x.punti}</b> <small>${x.rimasti ?? 0} ${x.rimasti === 1 ? 'tappo' : 'tappi'}</small></span>`).join('');

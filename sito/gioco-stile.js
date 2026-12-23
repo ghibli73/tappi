@@ -64,6 +64,7 @@ const scurisci = (h, k) => hex(rgb(h).map((v) => v * (1 - k)));
 export const ICONE_MENU = {
   inDue: ['📱', '#2e86de'], apriCampionati: ['🏆', '#e9a400'], apriClassifica: ['📊', '#2f9e44'],
   apriRegole: ['📖', '#7b2cbf'], apriSfida: ['📅', '#c8102e'], apriCarriera: ['⭐', '#0d4f7a'],
+  apriAllenamento: ['🎯', '#e8590c'], apriAmici: ['👥', '#1098ad'],
 };
 
 /** Mette i tappi-icona nei riquadri del menu e sparge qualche tappo sulla tavola. */

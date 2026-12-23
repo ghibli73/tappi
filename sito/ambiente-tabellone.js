@@ -704,19 +704,114 @@ const SPIRITOSE = {
     titoloZoom(d, Math.max(0, t - 1.2), 'PER UN PELO!', { y: DH * 0.16, px: 20, col: GIALLO });
     sotto(d, e.sottotitolo, t, { ritardo: 1.5, y: DH * 0.92, px: 9 });
   } },
+  piange: { durata: 2.4, cue: () => [['tappo', 0.05, { intensita: 0.3 }], ['lettera', 0.9, { i: 0 }], ['lettera', 1.5, { i: 1 }]], disegna(d, t, e, img) {
+    const p = Math.min(1, t / 0.7);
+    const x = 30 + (1 - Math.pow(1 - p, 4)) * 40, y = DH * 0.6;
+    tappo(d, x, y, 13, (1 - Math.pow(1 - p, 4)) * 5, img);
+    if (t > 0.7) { // occhi tristi e lacrime che schizzano
+      d.fillStyle = '#000'; for (const dx of [-4, 4]) { d.beginPath(); d.arc(x + dx, y - 2, 2, 0, Math.PI * 2); d.fill(); }
+      d.fillStyle = BLU;
+      for (let i = 0; i < 6; i++) { const f = ((t - 0.7) * 1.6 + i / 6) % 1, sx = i % 2 ? 1 : -1;
+        d.globalAlpha = 1 - f; d.beginPath(); d.arc(x + sx * (5 + f * 16), y - 1 + f * f * 22 - f * 10, 1.5, 0, Math.PI * 2); d.fill(); }
+      d.globalAlpha = 1;
+    }
+    titoloZoom(d, Math.max(0, t - 0.6), 'SNIFF...', { y: DH * 0.3, px: 22, col: BLU });
+    sotto(d, e.sottotitolo || 'neanche un metro', t, { ritardo: 1.2, y: DH * 0.9, px: 9 });
+  } },
+  pernacchia: { durata: 2.2, trema: (t) => (t > 0.6 && t < 1.6 ? 1 : 0), cue: () => [['tappo', 0.05, { intensita: 0.3 }], ['pernacchia', 0.6, { durata: 900 }], ['colpo', 0.6, { intensita: 0.3 }]], disegna(d, t, e, img) {
+    const x = 40, y = DH * 0.55;
+    tappo(d, x, y, 14, Math.sin(t * 30) * (t > 0.6 && t < 1.6 ? 0.12 : 0), img);
+    if (t > 0.6) { // lingua fuori e PRRR che vibra
+      d.fillStyle = '#ff6f8f'; d.beginPath(); d.ellipse(x + 12, y + 4, 6, 3.5, 0.2, 0, Math.PI * 2); d.fill();
+      const n = Math.min(6, Math.floor((t - 0.6) * 9));
+      testo(d, 'P' + 'R'.repeat(n) + '!', x + 22, y + 2 + Math.sin(t * 40) * 1.5, { px: 16, col: ROSSO, al: 'left' });
+    }
+    sotto(d, e.sottotitolo || e.giocatore?.nome, t, { ritardo: 1.0, y: DH * 0.15, px: 10, col: AMBRA_CHIARO });
+  } },
+  ops: { durata: 2.0, cue: () => [0.2, 0.55, 0.85, 1.05].map((t, n) => ['tappo', t, { intensita: 0.6 - n * 0.12 }]), disegna(d, t, e, img) {
+    const lettere = ['O', 'P', 'S', '!'];
+    lettere.forEach((c, i) => {
+      const ti = Math.max(0, t - i * 0.1);
+      const yy = DH * 0.5 - (1 - rimb(ti / 1.0)) * 50;
+      testo(d, c, DW / 2 - 33 + i * 22, yy, { px: 30, col: i === 3 ? ROSSO : GIALLO, contorno: true });
+    });
+    tappo(d, DW / 2 + Math.sin(t * 2) * 50, DH * 0.85, 7, t * 6, img);
+    sotto(d, e.sottotitolo, t, { ritardo: 1.1, y: DH * 0.9, px: 9 });
+  } },
+  siluro: { durata: 2.4, festa: 1, trema: (t) => (t > 0.55 && t < 0.85 ? 4 : 0),
+    cue: () => [['tappo', 0.02, { intensita: 0.8 }], ['colpo', 0.55, { intensita: 1 }], ['esplodi', 0.58], ['lampeggia', 1.2, { n: 0 }], ['lampeggia', 1.6, { n: 1 }]],
+    disegna(d, t, e, img) {
+      const st = this, imp = 0.55;
+      // linee di velocità
+      d.fillStyle = AMBRA_CHIARO;
+      for (let i = 0; i < 14; i++) { const yy = (i * 37) % DH, xx = DW - ((t * 600 + i * 71) % (DW + 60)); d.globalAlpha = 0.35; d.fillRect(xx, yy, 30, 1); }
+      d.globalAlpha = 1;
+      const x = t < imp ? -20 + ease(t / imp * 0.9) * (DW - 6) : DW - 18;
+      if (t < imp + 0.1) { // scia di fuoco
+        for (let i = 0; i < 10; i++) { d.globalAlpha = 0.8 - i * 0.08; d.fillStyle = i < 3 ? GIALLO : i < 6 ? AMBRA : ROSSO;
+          d.beginPath(); d.arc(x - 8 - i * 6, DH * 0.6 + Math.sin(t * 50 + i) * 1.5, 7 - i * 0.5, 0, Math.PI * 2); d.fill(); }
+        d.globalAlpha = 1;
+      }
+      tappo(d, x, DH * 0.6, 11, t * 30, img);
+      if (t > imp) {
+        st.sc ??= scintille(40, DW - 10, DH * 0.6, 120, [GIALLO, AMBRA, ROSSO, BIANCO], 7);
+        disegnaScintille(d, st.sc, t - imp);
+        cornice(d, t, [GIALLO, AMBRA, ROSSO]);
+        titoloZoom(d, t - imp, e.titolo || 'SILURO!', { y: DH * 0.3, px: 30, col: GIALLO, trema: t < 1 ? 3 : 0 });
+        sotto(d, e.sottotitolo || e.giocatore?.nome, t, { ritardo: imp + 0.5, y: DH * 0.82 });
+      }
+    } },
+  dueSuDue: { durata: 2.6, festa: 1, cue: () => [['tappo', 0.15, { intensita: 0.6 }], ['colpo', 0.35, { intensita: 0.7 }], ['tappo', 0.65, { intensita: 0.6 }], ['colpo', 0.85, { intensita: 1 }], ['esplodi', 0.9], ['scorri', 1.2, { da: 0, a: 6, durata: 500 }], ['lampeggia', 1.8, { n: 0 }]],
+    disegna(d, t, e, img) {
+      const st = this;
+      raggi(d, DW / 2, DH * 0.55, 16, 10, 120, t * 0.8, 'rgba(255,225,74,0.12)');
+      for (const [i, t0] of [[0, 0.1], [1, 0.6]]) {
+        if (t < t0) continue;
+        const yy = DH * 0.62 - (1 - rimb((t - t0) / 0.5)) * 60;
+        tappo(d, DW / 2 - 26 + i * 52, yy, 13, 0, img);
+        if (t > t0 + 0.3) testo(d, '+3', DW / 2 - 26 + i * 52 + 19, yy - 9, { px: 9, col: GIALLO, contorno: true });
+      }
+      if (t > 0.85) {
+        st.sc ??= scintille(50, DW / 2, DH * 0.5, 100, [GIALLO, VERDE, BLU, VIOLA, BIANCO], 3);
+        disegnaScintille(d, st.sc, t - 0.85);
+        cornice(d, t, [GIALLO, VERDE, BLU, VIOLA]);
+        titoloZoom(d, t - 0.85, e.titolo || 'DUE SU DUE!', { y: DH * 0.25, px: 26, col: GIALLO });
+        sotto(d, e.sottotitolo || e.giocatore?.nome, t, { ritardo: 1.2, y: DH * 0.92, px: 10 });
+      }
+    } },
+  pariMillimetro: { durata: 2.4, cue: () => [['tappo', 0.05, { intensita: 0.4 }], ['flash', 0.9], ['colpo', 0.9, { intensita: 0.4 }], ['lampeggia', 1.4, { n: 0 }]], disegna(d, t, e, img) {
+    const p = Math.min(1, t / 0.85), xl = DW * 0.62;
+    d.fillStyle = BIANCO; d.fillRect(xl, 6, 2, DH - 12);
+    const ia = (e.altro && immagine(e.altro)) || img;
+    tappo(d, 20 + ease(p) * (xl - 33), DH * 0.36, 11, ease(p) * 6, img);
+    tappo(d, 20 + ease(p * 0.98) * (xl - 33.5), DH * 0.7, 11, ease(p) * 6, ia);
+    if (t > 0.9 && t < 1.05) { d.fillStyle = '#fff'; d.globalAlpha = 1 - (t - 0.9) / 0.15; d.fillRect(0, 0, DW, DH); d.globalAlpha = 1; }
+    if (t > 0.9) {
+      titoloZoom(d, t - 0.9, e.titolo || 'FOTOFINISH!', { y: DH * 0.16, px: 18, col: GIALLO });
+      testo(d, e.sottotitolo || 'meno di 1 mm', xl + 32, DH * 0.53, { px: 8, col: AMBRA_CHIARO, max: 56 });
+    }
+  } },
 };
 Object.assign(ANIM, SPIRITOSE);
 ANIM.lumaca = SPIRITOSE.cortoLumaca;
 ANIM.troppoforte = SPIRITOSE.troppoForte;
 ANIM.perunpelo = SPIRITOSE.pelo;
+ANIM.boomerang = { ...SPIRITOSE.troppoForte, disegna(d, t, e, img) { SPIRITOSE.troppoForte.disegna.call(this, d, t, { ...e, titolo: e.titolo || 'BOOMERANG!', tipo: 'boomerang' }, img); } };
+ANIM.quasi = { ...SPIRITOSE.pelo, disegna(d, t, e, img) {
+  const mm = e.mancava_mm ?? e.mancavaMm;
+  SPIRITOSE.pelo.disegna.call(this, d, t, { ...e, sottotitolo: e.sottotitolo || (mm != null ? `mancava ${String(Math.round(mm * 10) / 10).replace('.', ',')} mm al 3` : 'a un passo dal 3') }, img);
+} };
+ANIM.fuoriPista = ANIM.fuori;
+ANIM.duesudue = ANIM.dueSuDue; ANIM.parimillimetro = ANIM.pariMillimetro; ANIM.fotofinish = ANIM.pariMillimetro;
 const VARIANTI = {
-  fuori: [ANIM.fuori, SPIRITOSE.fuoriParacadute, SPIRITOSE.fuoriOrbita],
+  ciabattata: [SPIRITOSE.cortoLumaca, SPIRITOSE.piange, SPIRITOSE.pernacchia, SPIRITOSE.ops, SPIRITOSE.cortoSonno],
+  fuori: [ANIM.fuori, SPIRITOSE.fuoriParacadute, SPIRITOSE.fuoriOrbita, SPIRITOSE.ops],
   corto: [ANIM.corto, SPIRITOSE.cortoLumaca, SPIRITOSE.cortoSonno],
   autogol: [ANIM.autogol, SPIRITOSE.fuocoAmico],
 };
 let ultimaVariante = {};
 function scegliAnimazione(e) {
-  const vs = VARIANTI[e.tipo];
+  const vs = VARIANTI[e.tipo === 'fuoriPista' ? 'fuori' : e.tipo];
   if (!vs) return ANIM[e.tipo] ?? ANIM.generico;
   let i = Number.isInteger(e.variante) ? e.variante % vs.length : Math.floor(Math.random() * vs.length);
   if (!Number.isInteger(e.variante) && i === ultimaVariante[e.tipo]) i = (i + 1) % vs.length; // mai due volte di fila la stessa

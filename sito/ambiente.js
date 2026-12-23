@@ -675,7 +675,8 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
     cam.modalita = 'moviola'; cam.rapiditaVista = null;
     if (bersaglio !== undefined) cam.bersaglio = bersaglio;
     if (suStacco !== undefined) mv.suStacco = suStacco;
-    if (nuova) { latoMoviola = -latoMoviola; mv.haPrec = false; mv.fermo = 0; mv.vel = 0; }
+    if (nuova || mv.tipo === 'alto') { mv.haPrec = false; mv.fermo = 0; mv.vel = 0; mv.mosso = false; }
+    if (nuova) latoMoviola = -latoMoviola;
     mv.lato = lato ?? latoMoviola;
     mv.auto = tipo === 'auto';
     cambiaInquadratura(mv.auto ? sceltaAuto(posizioneBersaglio()) : tipo, taglio);
@@ -742,14 +743,15 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
     if (mv.haPrec && dt > 0) {
       const v = p.distanceTo(mv.prec) / dt;
       mv.vel += (v - mv.vel) * Math.min(1, dt * 8);
-      mv.fermo = mv.vel < 0.03 ? mv.fermo + dt : 0;
+      if (mv.vel > 0.15) mv.mosso = true; // 'fermo' conta solo dopo che il tappo si è mosso
+      mv.fermo = mv.mosso && mv.vel < 0.03 ? mv.fermo + dt : 0;
     }
     mv.prec.copy(p); mv.haPrec = true;
     mv.tInq += dt;
     if (mv.auto) {
       const nuovo = sceltaAuto(p);
       const minimo = nuovo === 'alto' ? 0.2 : 0.7;
-      if (nuovo !== mv.tipo && mv.tInq > minimo && !(mv.tipo === 'alto')) cambiaInquadratura(nuovo, true);
+      if (nuovo !== mv.tipo && mv.tInq > minimo && (mv.tipo !== 'alto' || mv.vel > 0.3)) cambiaInquadratura(nuovo, true);
     }
     obiettivoMoviola(p, mv.tInq);
     if (camera) {
