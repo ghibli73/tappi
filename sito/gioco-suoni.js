@@ -365,8 +365,8 @@ export function cue(nome, info = {}, tipo = '') {
   if (!pronto()) return;
   preparaFx();
   const t = ctx.currentTime + 0.005, k = Math.max(0.2, Math.min(1, info.intensita ?? 0.7));
-  const grande = ['perfetto', 'carambola', 'bocciata', 'jackpot', 'cappotto', 'vittoria'].includes(tipo);
-  const triste = ['fuori', 'autogol', 'corto'].includes(tipo);
+  const grande = ['perfetto', 'carambola', 'bocciata', 'jackpot', 'cappotto', 'vittoria', 'siluro', 'dueSuDue'].includes(tipo);
+  const triste = ['fuori', 'autogol', 'corto', 'ciabattata', 'boomerang', 'quasi'].includes(tipo);
   switch (nome) {
     case 'entra':
       if (triste) { osc(t, { f0: 330, f1: 110, dur: 0.6, vol: 0.1, tipo: 'triangle' }); break; }
@@ -387,6 +387,19 @@ export function cue(nome, info = {}, tipo = '') {
     case 'esci': if (!triste) campana(t, grande ? SOL2 : DO2, 0.06, 0.4); break;
     case 'fanfara': fanfara(t, [[DO, MI, SOL], [MI, SOL, DO2], [SOL, DO2, MI2]], 0.15); break;
     case 'folla': folla(t, info.durata ? info.durata / 1000 : 2, 0.22, { boato: 0.8 }); break;
+    case 'pernacchia': {
+      // pernacchia: sega bassa con vibrato veloce e rumore, che scende
+      const dur = Math.min(1.6, (info.durata ?? 900) / 1000);
+      const o = ctx.createOscillator(), g = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain(), f = ctx.createBiquadFilter();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(70, t + dur);
+      lfo.frequency.value = 28; lg.gain.value = 40; lfo.connect(lg).connect(o.frequency);
+      f.type = 'lowpass'; f.frequency.value = 900; f.Q.value = 4;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.22, t + 0.04); g.gain.setValueAtTime(0.2, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(f).connect(g).connect(preparaFx()); o.start(t); lfo.start(t); o.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
+      rum(t, { dur: dur * 0.8, freq: 400, q: 1.5, vol: 0.05 });
+      break;
+    }
+    case 'flash': rum(t, { dur: 0.05, freq: 6000, q: 0.8, vol: 0.2, tipo: 'highpass' }); tono({ t: t + 0.02, f0: 4200, dur: 0.25, vol: 0.04 }); break;
     default: campana(t, DO2, 0.08, 0.4);
   }
 }

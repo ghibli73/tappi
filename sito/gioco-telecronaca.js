@@ -64,11 +64,26 @@ const FRASI = {
   fineMano: (n, e) => e.sottotitolo ? `Fine della mano. ${e.sottotitolo.replace(/·/g, ',')}` : 'Fine della mano.',
   inizio: (n, e) => a([`Benvenuti all'arena dei tappi! Oggi ${e.sottotitolo}. Si gioca a ${e.punti} punti!`, `Buonasera e benvenuti! ${e.sottotitolo}: chi arriva a ${e.punti} vince!`]),
   mano: (n, e) => a([`Mano numero ${e.punti}. Si riparte!`, `Comincia la mano ${e.punti}.`]),
+  // spiritosi ed esaltanti
+  ciabattata: (n) => a([`Ma cos'era quella, ${n}? Una ciabattata!`, `Il tappo si è addormentato sulla linea!`, `${n}, l'elastico era scarico?`]),
+  boomerang: (n) => a([`Boomerang! La gomma lo rimanda a casa!`, `Troppa forza, ${n}: torna indietro come un boomerang!`]),
+  quasi: (n, e) => a([`Per un pelo! ${n} manca il tre di pochissimo!`, `Noooo, a un soffio dalla fascia da tre!`]),
+  siluro: (n) => a([`Un siluro! ${n} spara a tutta velocità!`, `Che missile, ${n}!`]),
+  dueSuDue: (n) => a([`Due su due! ${n} non sbaglia più!`, `Ancora tre punti per ${n}! È in stato di grazia!`]),
+  pariMillimetro: () => a([`Fotofinish! Meno di un millimetro tra i due tappi!`, `Al millimetro! Servirà il righello!`]),
+  record: (n, e) => a([`Nuovo record per ${n}!`, `${n} batte il suo record! ${cm(e.distanza)} dal muro!`]),
+  // storico delle squadre (a inizio partita): il testo è già pronto nel sottotitolo
+  storicoSerie: (n, e) => e.sottotitolo, storicoCrisi: (n, e) => e.sottotitolo, storicoFavorita: (n, e) => e.sottotitolo,
+  storicoRecord: (n, e) => e.sottotitolo, storicoRivale: (n, e) => e.sottotitolo, storicoDebutto: (n, e) => e.sottotitolo,
 };
 // i piccoli parlano solo a volte, per non riempire tutto di voce
 const PROBABILITA = { scontro: 0.45, rimbalzo: 0.6, sponda: 0.7, sorpasso: 0.7, autogol: 0.8, fuori: 0.5, corto: 0.4, turno: 0.3, fascia3: 0.8 };
-const GRANDI = new Set(['perfetto', 'carambola', 'bocciata', 'jackpot', 'cappotto', 'vittoria', 'matchPoint', 'inizio']);
+const GRANDI = new Set(['perfetto', 'carambola', 'bocciata', 'jackpot', 'cappotto', 'vittoria', 'matchPoint', 'inizio',
+  'ciabattata', 'boomerang', 'quasi', 'siluro', 'dueSuDue', 'pariMillimetro', 'record',
+  'storicoSerie', 'storicoCrisi', 'storicoFavorita', 'storicoRecord', 'storicoRivale', 'storicoDebutto']);
 
+const SENZA_CLIP_OK = new Set(['ciabattata', 'boomerang', 'quasi', 'siluro', 'dueSuDue', 'pariMillimetro', 'record',
+  'storicoSerie', 'storicoCrisi', 'storicoFavorita', 'storicoRecord', 'storicoRivale', 'storicoDebutto']);
 // ---------------------------------------------------------------- voce registrata
 // Frasi registrate da un telecronista: un file per tipo di evento (audio/telecronaca/<tipo>.mp3) con le frasi
 // una dopo l'altra; elenco.json dice dove sta ognuna: { tipo: { file, clip: [[inizio s, durata s], ...] } }.
@@ -117,7 +132,9 @@ export function commenta(e) {
     if (!grandeC && Math.random() > (PROBABILITA[e.tipo] ?? 0.6)) return;
     suonaClip(e, grandeC); return;
   }
-  if (clip) return; // con la voce registrata non si mescola la voce del telefono (es. 'turno' ha il nome)
+  // con la voce registrata non si mescola la voce del telefono per i tipi registrati; per i tipi nuovi senza clip
+  // parla la voce del telefono, se c'è (non nella WebView dell'app)
+  if (clip && !SENZA_CLIP_OK.has(e.tipo)) return;
   if (!sintesi) return;
   const f = FRASI[e.tipo]; if (!f) return;
   const grande = GRANDI.has(e.tipo);

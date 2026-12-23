@@ -791,6 +791,21 @@ const SPIRITOSE = {
       testo(d, e.sottotitolo || 'meno di 1 mm', xl + 32, DH * 0.53, { px: 8, col: AMBRA_CHIARO, max: 56 });
     }
   } },
+  record: { durata: 2.2, cue: () => [['tappo', 0.05, { intensita: 0.4 }], ['colpo', 0.55, { intensita: 0.6 }], ['lampeggia', 0.9, { n: 0 }], ['lettera', 1.3, { i: 0 }]], disegna(d, t, e) {
+    // coppa che entra e viene lucidata da un panno, con il luccichio
+    const cx = 34, cy = DH * 0.52 - (1 - rimb(t / 0.55)) * 40;
+    d.fillStyle = GIALLO;
+    d.beginPath(); d.moveTo(cx - 13, cy - 16); d.lineTo(cx + 13, cy - 16); d.quadraticCurveTo(cx + 12, cy + 2, cx, cy + 4); d.quadraticCurveTo(cx - 12, cy + 2, cx - 13, cy - 16); d.fill();
+    d.strokeStyle = GIALLO; d.lineWidth = 2;
+    for (const s of [-1, 1]) { d.beginPath(); d.arc(cx + s * 13, cy - 9, 5, s < 0 ? Math.PI * 0.5 : -Math.PI * 0.5, s < 0 ? Math.PI * 1.5 : Math.PI * 0.5); d.stroke(); }
+    d.fillRect(cx - 2, cy + 4, 4, 7); d.fillStyle = AMBRA; d.fillRect(cx - 9, cy + 11, 18, 4);
+    if (t > 0.6 && t < 1.5) { const px = cx + Math.sin((t - 0.6) * 18) * 9; d.fillStyle = BLU; d.fillRect(px - 5, cy - 12, 10, 7); }
+    if (t > 1.2) { stella(d, cx + 7, cy - 11, 2 + Math.abs(Math.sin(t * 9)) * 3, 4, BIANCO, t * 3); }
+    d.save(); d.translate(22, 0); d.scale(0.8, 1);  d.translate(DW * 0.1, 0);
+    titoloZoom(d, Math.max(0, t - 0.4), e.titolo || 'NUOVO RECORD!', { y: DH * 0.3, px: 15, col: GIALLO });
+    d.restore();
+    if (t > 0.8) { d.globalAlpha = Math.min(1, (t - 0.8) * 4); testo(d, e.sottotitolo || e.giocatore?.nome || '', DW / 2 + 22, DH * 0.66, { px: 9, col: BIANCO, max: DW - 70 }); d.globalAlpha = 1; }
+  } },
 };
 Object.assign(ANIM, SPIRITOSE);
 ANIM.lumaca = SPIRITOSE.cortoLumaca;

@@ -4,8 +4,8 @@
 // (amb.festeggia), ai suoni (gioco-suoni.js spettacolo) e a una scritta sullo schermo stile display a punti.
 // Formato dell'evento: { tipo, titolo, sottotitolo, punti, giocatore: { nome, stato, set }, intensita 0..1, posizione {x,z}, durata ms }
 
-export const PRIORITA = ['vittoria', 'perfetto', 'jackpot', 'cappotto', 'carambola', 'bocciata', 'fascia3', 'rimbalzo', 'sponda',
-  'sorpasso', 'matchPoint', 'autogol', 'scontro', 'fuori', 'corto'];
+export const PRIORITA = ['vittoria', 'perfetto', 'jackpot', 'cappotto', 'dueSuDue', 'carambola', 'bocciata', 'pariMillimetro', 'siluro', 'fascia3', 'quasi',
+  'boomerang', 'rimbalzo', 'sponda', 'sorpasso', 'matchPoint', 'autogol', 'ciabattata', 'scontro', 'fuori', 'corto'];
 
 /**
  * Analizza un tiro concluso.
@@ -45,8 +45,21 @@ export function analizzaTiro(c) {
   if (c.puntoDopo === g.id && c.puntoPrima && c.puntoPrima !== g.id) add('sorpasso', 'SORPASSO!', `${g.nome} in punto`);
   if (autogol) add('autogol', 'AUTOGOL!', 'hai spostato un tuo tappo', { intensita: 0.4 });
   if (!bocciati && toccati.size < 3 && forza > 0.45) add('scontro', 'CRASH!', 'scontro fra tappi', { intensita: forza });
+  // eventi spiritosi ed esaltanti (animazioni dell'ambiente): c.maxZ = punto più avanti del tappo, c.forza = forza del lancio 0..1
+  const percorso = me.d != null ? c.zMuro - me.d : null;
   if (me.d == null) add('fuori', 'FUORI!', g.nome, { intensita: 0.3 });
+  else if (percorso < 1.0) add('ciabattata', 'CIABATTATA!', `${g.nome}: ${percorso < 0.5 ? 'non è nemmeno partito' : 'si ferma subito'}`, { intensita: 0.3, durata: 2200 });
   else if (me.d > c.zMuro - 1.5) add('corto', 'CORTO!', 'serve più elastico', { intensita: 0.2 });
+  if (c.muro && me.d != null && c.maxZ != null && c.maxZ - (c.zMuro - me.d) > 1.0) add('boomerang', 'BOOMERANG!', 'la gomma lo rispedisce indietro', { intensita: 0.4, durata: 2200 });
+  if (me.d != null && me.punti === 2 && me.d - 0.05 < 0.01) { const mm = Math.max(0.1, (me.d - 0.05) * 1000); add('quasi', 'PER UN PELO!', `mancava ${mm.toFixed(1).replace('.', ',')} mm al 3`, { mancava_mm: mm, intensita: 0.5, durata: 2000 }); }
+  if (c.muro && (c.forza ?? 0) > 0.9) add('siluro', 'SILURO!', `${g.nome} a tutta velocità`, { intensita: 1, festa: 1, durata: 2200 });
+  if (me.punti >= 3 && c.precedenteDa3) add('dueSuDue', 'DUE SU DUE!', `${g.nome}: un altro +3`, { punti: 3, intensita: 1, festa: 1, durata: 2400 });
+  if (me.d != null) {
+    for (const [id, x] of c.dopo) {
+      if (id === c.attivo || x.g === g.id || x.d == null) continue;
+      if (Math.abs(x.d - me.d) < 0.001) { add('pariMillimetro', 'FOTOFINISH!', `meno di un millimetro di differenza`, { altro: c.giocatori?.[x.g] || null, intensita: 0.8, durata: 2200 }); break; }
+    }
+  }
   ev.sort((a, b) => PRIORITA.indexOf(a.tipo) - PRIORITA.indexOf(b.tipo));
   // al massimo un evento grande (camera sul tabellone) per tiro: gli altri restano piccoli
   let primo = true;
@@ -78,7 +91,8 @@ export function analizzaMano(m) {
 
 // Eventi davvero spettacolari: la camera va sul tabellone e il gioco aspetta la fine dell'animazione.
 // Gli altri vanno solo sul tabellone, senza fermare il gioco.
-export const GRANDI = new Set(['perfetto', 'carambola', 'bocciata', 'jackpot', 'cappotto', 'vittoria']);
+export const GRANDI = new Set(['perfetto', 'carambola', 'bocciata', 'jackpot', 'cappotto', 'vittoria',
+  'ciabattata', 'boomerang', 'quasi', 'siluro', 'dueSuDue', 'pariMillimetro']);
 
 /**
  * Coda che mostra gli eventi uno alla volta.

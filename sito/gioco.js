@@ -440,7 +440,7 @@ function iniziaPartita(lista, { rivincita = false } = {}) {
   try { amb.pubblico?.bandiere?.([...new Set(P.giocatori.filter((g) => g.set === 'stati').map((g) => g.elemento))]); } catch {}
   // ingresso dei giocatori come in TV (ambiente), poi la prima mano; un tocco lo salta
   const id = P.id;
-  presentaGiocatori().then(() => { if (P.id === id && P.fase === 'inizio') { $('hud').hidden = false; nuovaMano(P.giocatori, TAPPI_MANO); } });
+  presentaGiocatori().then(() => { if (P.id === id && P.fase === 'inizio') { $('hud').hidden = false; nuovaMano(P.giocatori, TAPPI_MANO); setTimeout(() => { if (P.id === id) commentoStorico(); }, 4200); } });
 }
 async function presentaGiocatori() {
   if (typeof amb.presentazione !== 'function') return;
@@ -646,7 +646,9 @@ function lancia() {
   t.lanciato = true;
   g.usati.add(g.durezza);
   g.rimasti--; P.tiriFatti++; g.ultimoTiro = P.tiriFatti;
-  P.cronaca = { prima: fotografia(), puntoPrima: calcolaPunti().vincitore?.id ?? null, urti: [], muro: false, sponde: 0 };
+  P.cronaca = { prima: fotografia(), puntoPrima: calcolaPunti().vincitore?.id ?? null, urti: [], muro: false, sponde: 0,
+    forza: r?.intensita ?? P.tiro.tensione, maxZ: -Infinity, precedenteDa3: !!g.ultimoDa3,
+    giocatori: Object.fromEntries(P.giocatori.map((x) => [x.id, { nome: x.nome, stato: x.elemento, set: x.set }])) };
   P.fase = 'volo'; P.fermoDa = 0;
   segui(t.mesh);
   aggiornaHud();
@@ -716,6 +718,8 @@ function fineLancioDopo() {
   // con un evento grande parla il tabellone: niente riquadro in mezzo allo schermo
   if (!(amb.tabellone?.evento && eventiTiro.some((e) => e.grande))) avviso(`${t.g.nome}: ${d == null ? 'fuori!' : fmt(d)}${punto ? `\n${punto}` : ''}`, 1700);
   ultimoTiro = { nome: t.g.nome, stato: t.g.elemento, distanza: d, testo: fmt(d) };
+  t.g.ultimoDa3 = puntiTappo(d) >= 3;
+  if (d != null && !P.tutorial && !P.sfida && !P.allenamento) { try { const ev = recordStorico(t.g, d); if (ev) eventiTiro.push(ev); } catch (e) { console.error(e); } }
   moviola.fine(eventiTiro, { nome: t.g.nome, attivo: t.id, testoDistanza: d == null ? 'FUORI' : fmt(d) });
   P.fase = 'attesa';
   vista('alto');
@@ -794,6 +798,7 @@ function finePartita(v) {
   aggiornaTabellone();
   $('hud').hidden = true; $('potenza').hidden = $('aiuto').hidden = $('elastici').hidden = true;
   reg.fine(v, P.giocatori);
+  try { aggiornaStorico(v); } catch (e) { console.error(e); }
   // rivincita con un tocco: la prossima la comincia chi ha fatto meno punti
   P.primoRivincita = [...P.giocatori].sort((a, b) => a.punti - b.punti)[0]?.indice ?? 0;
   if (P.serie && !P.torneo && !P.rete) {
@@ -1273,6 +1278,59 @@ async function fineSfidaMenu(sf) {
 }
 $('apriSfida').onclick = () => passa('rotola', () => avviaSfida());
 
+// ---------------------------------------------------------------- storico delle squadre (per la telecronaca)
+// Per ogni squadra (set:elemento): partite, vittorie, serie in corso (+ vittorie, − sconfitte), record di distanza,
+// sfide dirette con ogni avversaria. Lo usa il telecronista a inizio partita e quando cade un record.
+const CHIAVE_STORICO = 'tappi-storico';
+const leggiStorico = () => { try { return JSON.parse(localStorage.getItem(CHIAVE_STORICO)) || {}; } catch { return {}; } };
+const scriviStorico = (x) => { try { localStorage.setItem(CHIAVE_STORICO, JSON.stringify(x)); } catch {} };
+const chiaveSq = (g) => `${g.set}:${g.elemento}`;
+function aggiornaStorico(v) {
+  if (P.tutorial || P.sfida || P.allenamento) return;
+  const x = leggiStorico();
+  for (const g of P.giocatori) {
+    const k = chiaveSq(g), s = x[k] = x[k] || { partite: 0, vinte: 0, serie: 0, record: null, rivali: {} };
+    const vinta = g === v;
+    s.partite++; if (vinta) s.vinte++;
+    s.serie = vinta ? Math.max(0, s.serie) + 1 : Math.min(0, s.serie) - 1;
+    for (const o of P.giocatori) if (o !== g) { const r = s.rivali[chiaveSq(o)] = s.rivali[chiaveSq(o)] || [0, 0]; r[vinta ? 0 : 1]++; }
+  }
+  scriviStorico(x);
+}
+function recordStorico(g, d) {
+  const x = leggiStorico(), k = chiaveSq(g), s = x[k] = x[k] || { partite: 0, vinte: 0, serie: 0, record: null, rivali: {} };
+  const prima = s.record;
+  if (prima != null && d >= prima) return null;
+  s.record = d; scriviStorico(x);
+  if (prima == null || s.partite < 3) return null; // niente festa per i primi tiri della storia
+  return { tipo: 'record', titolo: 'NUOVO RECORD!', sottotitolo: `${g.nome}: ${fmt(d)} (prima ${fmt(prima)})`, giocatore: { id: g.id, nome: g.nome, stato: g.elemento, set: g.set }, distanza: d, intensita: 0.8, durata: 2000 };
+}
+// a inizio partita una sola frase, la più interessante
+function commentoStorico() {
+  if (P.tutorial || P.sfida || P.allenamento || P.fase === 'menu') return;
+  const x = leggiStorico();
+  const candidati = [];
+  const gg = P.giocatori;
+  for (const g of gg) {
+    const s = x[chiaveSq(g)];
+    const info = { nome: g.nome, stato: g.elemento, set: g.set };
+    if (!s || !s.partite) { candidati.push({ peso: 1, tipo: 'storicoDebutto', testo: `Prima volta in pista per ${g.nome}!`, giocatore: info }); continue; }
+    if (s.serie >= 3) candidati.push({ peso: 3 + s.serie, tipo: 'storicoSerie', testo: `${g.nome} arriva da ${s.serie} vittorie di fila!`, giocatore: info });
+    if (s.serie <= -3) candidati.push({ peso: 2 - s.serie, tipo: 'storicoCrisi', testo: `${g.nome} cerca il riscatto: ${-s.serie} sconfitte di fila.`, giocatore: info });
+    if (s.partite >= 5 && s.vinte / s.partite >= 0.7) candidati.push({ peso: 3, tipo: 'storicoFavorita', testo: `${g.nome} favorita: ha vinto ${s.vinte} partite su ${s.partite}.`, giocatore: info });
+    if (s.record != null && s.partite >= 3) candidati.push({ peso: 1.5, tipo: 'storicoRecord', testo: `Record di ${g.nome}: ${fmt(s.record)} dal muro.`, giocatore: info });
+  }
+  if (gg.length === 2) {
+    const [a, b] = gg, r = x[chiaveSq(a)]?.rivali?.[chiaveSq(b)];
+    if (r && r[0] + r[1] >= 3) candidati.push({ peso: 4, tipo: 'storicoRivale', testo: `Sfida classica! ${a.nome}–${b.nome}: ${r[0]} a ${r[1]} nei precedenti.`, giocatore: { nome: a.nome, stato: a.elemento, set: a.set } });
+  }
+  if (!candidati.length) return;
+  candidati.sort((p, q) => q.peso - p.peso);
+  const c = candidati[0];
+  avviso(`🎙️ ${c.testo}`, 3000);
+  parla({ tipo: c.tipo, giocatore: c.giocatore, sottotitolo: c.testo });
+}
+
 // ---------------------------------------------------------------- allenamento libero (richiesta della persona)
 // Tiri senza avversario contro un bersaglio (una linea sulla tavola a una certa distanza dal muro), elastici liberi,
 // statistiche per elastico salvate in 'tappi-allenamento'. Ogni 5 tappi la pista si svuota.
@@ -1545,7 +1603,7 @@ function aggiornaTabellone() {
   const punti = P.fase === 'fine' || P.fase === 'fineManche' ? Object.fromEntries(P.giocatori.map((x) => [x.id, x.punti])) : puntiAttuali();
   try {
     tb.aggiorna({
-      titolo: P.torneo?.config?.titolo ?? null,
+      titolo: P.allenamento ? `ALLENAMENTO · BERSAGLIO ${testoBersaglio(P.allenamento.bersaglio).toUpperCase()}` : P.serie ? `PARTITA ${P.serie.partita} · AL MEGLIO DI ${P.serie.meglioDi}` : P.torneo?.config?.titolo ?? null,
       manche: Math.min(P.tiriFatti + 1, P.tiriTotali), totaleManche: P.tiriTotali, extra: P.extra, mano: P.manche, obiettivo: OBIETTIVO,
       giocatori: P.giocatori.map((x) => ({ nome: x.nome, stato: x.elemento, set: x.set, punti: punti[x.id], rimasti: x.rimasti, totale: TAPPI_MANO, attivo: x === g && P.fase !== 'fineManche' })),
       turno: g && P.fase !== 'fineManche' && P.fase !== 'fine' ? g.nome : null,
@@ -1670,6 +1728,7 @@ function ciclo() {
       t.mesh.rotation.set(s.rotX ?? 0, s.rotY ?? 0, s.rotZ ?? 0);
     }
     if (P.fase === 'volo') moviola.registra(dt, P.tappi);
+    if (P.fase === 'volo' && P.cronaca && P.attivo?.mesh) P.cronaca.maxZ = Math.max(P.cronaca.maxZ, P.attivo.mesh.position.z);
     if (P.fase === 'volo') {
       if (fis.tuttiFermi()) { P.fermoDa += dt; if (P.fermoDa > 0.35) fineLancio(); } else P.fermoDa = 0;
     }
