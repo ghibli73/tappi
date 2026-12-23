@@ -11,7 +11,7 @@ import * as inni from './gioco-inni.js';
 import * as V from './gioco-vibra.js';
 import * as SF from './gioco-sfida.js';
 import * as TU from './gioco-tutorial.js';
-import { creaMoviola, creaReel, nomeEvento } from './gioco-moviola.js';
+import { creaMoviola, creaReel } from './gioco-moviola.js';
 import * as CR from './gioco-carriera.js';
 const { creaCarriera } = CR;
 import * as ST from './gioco-stile.js';
@@ -1061,60 +1061,62 @@ $('mvCam').onclick = () => {
   else riproduciMoviola();
 };
 
-// Reel verticale 9:16 per Instagram: tiro in diretta da camera TV, poi moviola con la regia multicamera, poi la distanza.
+// Video del tiro (richiesta della persona): niente impaginazione, solo il tiro da angoli diversi
+// (in diretta dalla camera TV, poi la moviola con la regia) e alla fine la misura del tappo più vicino al muro.
 let disegnoReel = null;
-async function faiReel() {
-  if (!mvStato || mvStato.reel || $('mvReel').disabled) return;
+function piuVicino(clip) {
+  const ult = clip.fotogrammi[clip.fotogrammi.length - 1]?.s || [];
+  let best = null;
+  for (const r of ult) {
+    if (!r[8]) continue;
+    const t = P.tappi.find((x) => x.id === r[0]); if (!t) continue;
+    const d = millesimi(zMuro - (r[3] + t.raggio));
+    if (r[3] < 0 || d < 0 && d < -0.001) continue;
+    if (!best || d < best.d) best = { d: Math.max(0, d), nome: t.g.nome };
+  }
+  return best;
+}
+async function faiVideo() {
+  if (!mvStato || mvStato.reel || $('mvVideo').disabled) return;
   const clip = mvStato.clip, m = meshPerId(clip.attivo);
   const sorg = renderer.domElement;
-  const grande = sorg.width >= 700;
+  const W = Math.min(1080, sorg.width) & ~1, H = Math.round(W * sorg.height / sorg.width) & ~1;
   let audio = null; try { audio = suoni.contestoAudio?.(); } catch {}
-  const reel = creaReel({ sorgente: sorg, larghezza: grande ? 1080 : 720, altezza: grande ? 1920 : 1280, logo: 'logo-512.png', audio });
-  const evento = nomeEvento(clip.eventi);
-  const info = { ...clip.info, evento };
-  const st = { fase: 'apertura', k: 0, info, camera: '', evento: '' };
+  const rec = creaReel({ sorgente: sorg, larghezza: W, altezza: H, audio, semplice: true });
+  const st = { misura: '', kMisura: 0 };
   mvStato.reel = true;
-  for (const b of ['mvReel', 'mvVideo', 'mvRivedi', 'mvCam']) $(b).disabled = true;
-  $('mvStato').textContent = '🔴 Registro il Reel… (circa 15 secondi)'; $('mvInq').textContent = '';
+  for (const b of ['mvVideo', 'mvRivedi', 'mvCam']) $(b).disabled = true;
+  $('mvStato').textContent = '🔴 Registro il video…'; $('mvInq').textContent = '';
   moviola.ferma();
   try {
-    const v = await reel.registra(async () => {
-      disegnoReel = () => reel.disegna(st);
-      // 1) titolo, poi il tiro a velocità vera dalla camera TV
-      camMoviola('tv', m, (tipo) => { st.camera = NOMI_CAM[tipo] || ''; });
-      try { suoni.transizione?.('rotola'); } catch {}
-      await moviola.riproduci(clip, { mesh: meshPerId, velocita: 1, attesaIniziale: 1.4, attesaFinale: 0.3,
-        aOgniPasso: (t) => { if (t < 0) { st.fase = 'apertura'; st.k = 1 + t / 1.4; } else { st.fase = 'moviola'; st.titolo = 'IN DIRETTA'; } } });
+    const v = await rec.registra(async () => {
+      disegnoReel = () => rec.disegna(st);
+      // 1) il tiro a velocità vera dalla camera TV
+      camMoviola('tv', m);
+      await moviola.riproduci(clip, { mesh: meshPerId, velocita: 1, attesaIniziale: 0.5, attesaFinale: 0.3 });
       if (!mvStato) return;
-      // 2) moviola al rallentatore con la regia
-      st.titolo = 'MOVIOLA ×0,35';
-      const regiaReel = creaRegia(m, (tipo) => { st.camera = NOMI_CAM[tipo] || ''; });
-      st.fase = 'moviola';
-      let tEv = null;
-      await moviola.riproduci(clip, { mesh: meshPerId, velocita: 0.35, attesaIniziale: 0.2, attesaFinale: 0.8,
-        aOgniPasso: (t, durata) => {
-          regiaReel(t, durata);
-          if (evento && t > durata * 0.8) { if (tEv == null) { tEv = performance.now(); try { suoni.spettacolo?.(clip.eventi.find((x) => nomeEvento([x])) || 'perfetto', 0.8); } catch {} } st.evento = evento; st.tEvento = (performance.now() - tEv) / 1000; }
-        } });
+      // 2) la moviola con la regia: dietro, di lato, dal muro, drone
+      const regiaV = creaRegia(m);
+      await moviola.riproduci(clip, { mesh: meshPerId, velocita: 0.35, attesaIniziale: 0.2, attesaFinale: 0.3, aOgniPasso: regiaV });
       if (!mvStato) return;
-      // 3) chiusura con la distanza
-      st.evento = ''; st.fase = 'chiusura';
+      // 3) tappi fermi, dall'alto: la misura del più vicino
+      const pv = piuVicino(clip);
+      if (pv) st.misura = `${pv.nome} · ${fmt(pv.d)}`;
       const t0 = performance.now();
-      await new Promise((ok) => { const f = () => { st.k = Math.min(1, (performance.now() - t0) / 2400); if (st.k >= 1 || !mvStato) ok(); else requestAnimationFrame(f); }; f(); });
+      await new Promise((ok) => { const f = () => { st.kMisura = (performance.now() - t0) / 300; if (performance.now() - t0 > 2200 || !mvStato) ok(); else requestAnimationFrame(f); }; f(); });
     });
     if (!v) { $('mvStato').textContent = 'Su questo telefono non si può registrare il video'; return; }
     const SV = await import('./gioco-salvataggi.js');
-    const r = await SV.salvaFile(v.blob, `tappi-reel-${Date.now()}.${v.estensione}`);
-    $('mvStato').textContent = r === 'scaricato' ? `Reel salvato nei download${v.mp4 ? '' : ' (formato webm)'}` : r === 'annullato' ? '' : r === 'no' ? 'Non sono riuscito a salvare il Reel' : 'Reel pronto';
-  } catch (e) { console.error(e); $('mvStato').textContent = 'Non sono riuscito a fare il Reel'; }
+    const r = await SV.salvaFile(v.blob, `tappi-video-${Date.now()}.${v.estensione}`);
+    $('mvStato').textContent = r === 'scaricato' ? 'Video salvato nei download' : r === 'annullato' ? '' : r === 'no' ? 'Non sono riuscito a salvare il video' : 'Video pronto';
+  } catch (e) { console.error(e); $('mvStato').textContent = 'Non sono riuscito a fare il video'; }
   finally {
     disegnoReel = null;
     if (mvStato) mvStato.reel = false;
-    for (const b of ['mvReel', 'mvVideo', 'mvRivedi', 'mvCam']) $(b).disabled = false;
+    for (const b of ['mvVideo', 'mvRivedi', 'mvCam']) $(b).disabled = false;
     if (P.fase === 'moviola') vista('alto');
   }
 }
-$('mvReel').onclick = () => faiReel();
 function chiudiMoviola(subito = false) {
   if (!mvStato) return;
   const st = mvStato; mvStato = null;
@@ -1139,22 +1141,8 @@ $('moviola').onclick = () => apriMoviola(moviola.ultima);
 $('fmMoviola').onclick = () => apriMoviola(moviola.migliore);
 $('mvChiudi').onclick = () => chiudiMoviola();
 $('mvRivedi').onclick = () => { if (mvStato && !moviola.inRiproduzione) riproduciMoviola(); };
-$('mvVideo').onclick = async () => {
-  if (!mvStato || mvStato.reel || $('mvVideo').disabled) return;
-  $('mvVideo').disabled = true; $('mvStato').textContent = '🔴 Registro il video…';
-  try {
-    moviola.ferma();
-    const mm = meshPerId(mvStato.clip.attivo), tipo = CAMERE_MV[camMv][0];
-    const rg = tipo === 'auto' && multicamera() ? creaRegia(mm) : null;
-    if (!rg) camMoviola(tipo, mm);
-    const v = await moviola.video(renderer.domElement, mvStato.clip, { mesh: meshPerId, aOgniPasso: rg });
-    if (!v) { $('mvStato').textContent = 'Su questo telefono non si può registrare il video'; return; }
-    const SV = await import('./gioco-salvataggi.js');
-    const r = await SV.salvaFile(v.blob, `tappi-moviola-${Date.now()}.${v.estensione}`);
-    $('mvStato').textContent = r === 'scaricato' ? 'Video salvato nei download' : r === 'annullato' ? '' : r === 'no' ? 'Non sono riuscito a salvare il video' : 'Video pronto';
-  } catch (e) { console.error(e); $('mvStato').textContent = 'Non sono riuscito a fare il video'; }
-  finally { $('mvVideo').disabled = false; if (P.fase === 'moviola') vista('alto'); }
-};
+$('mvVideo').onclick = () => faiVideo();
+
 
 // ---------------------------------------------------------------- tutorial al primo avvio (gioco-tutorial.js)
 // Tre lanci guidati da soli in pista: il gesto e la barra della forza, gli elastici, il muro di gomma.

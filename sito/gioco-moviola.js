@@ -115,7 +115,7 @@ const NOMI_EVENTI = { jackpot: 'JACKPOT!', perfetto: 'PERFETTO!', carambola: 'CA
   fascia3: '3 PUNTI!', sorpasso: 'SORPASSO!', autogol: 'AUTOGOL!', rimbalzo: 'RIMBALZO!', sponda: 'DI SPONDA!', scontro: 'SCONTRO!' };
 export const nomeEvento = (tipi = []) => { for (const k of Object.keys(NOMI_EVENTI)) if (tipi.includes(k)) return NOMI_EVENTI[k]; return ''; };
 
-export function creaReel({ sorgente, larghezza = 1080, altezza = 1920, logo, audio } = {}) {
+export function creaReel({ sorgente, larghezza = 1080, altezza = 1920, logo, audio, semplice = false } = {}) {
   const c = document.createElement('canvas'); c.width = larghezza; c.height = altezza;
   const g = c.getContext('2d');
   const W = larghezza, H = altezza, u = W / 1080;
@@ -139,6 +139,20 @@ export function creaReel({ sorgente, larghezza = 1080, altezza = 1920, logo, aud
     if (rs > rd) { sw = s.height * rd; sx = (s.width - sw) / 2; } else { sh = s.width / rd; sy = (s.height - sh) / 2; }
     try { g.drawImage(s, sx, sy, sw, sh, 0, 0, W, H); } catch { g.fillStyle = '#3a2412'; g.fillRect(0, 0, W, H); }
     const { info = {}, fase, k = 0 } = stato;
+    if (semplice) {
+      // video del gioco: solo le immagini e, a tappi fermi, la misura del tappo più vicino al muro
+      if (stato.misura) {
+        const a = Math.min(1, stato.kMisura ?? 1);
+        g.globalAlpha = a;
+        const k = (W / 700) / u; // nel video semplice la targa si misura sulla larghezza del video
+        g.font = `${44 * k * u}px "Lilita One",Impact,sans-serif`;
+        const t = stato.misura, w = g.measureText(t).width + 60 * k * u, h = 80 * k * u, x = (W - w) / 2, y = H - h - 90 * k * u;
+        targa(x, y, w, h, '#f6edd6', '#c8221d');
+        testo(t, W / 2, y + h / 2 + 2 * u, 44 * k, { colore: '#1d1a17', ombra: false });
+        g.globalAlpha = 1;
+      }
+      return;
+    }
     // sfumature sopra e sotto per leggere le scritte
     let gr = g.createLinearGradient(0, 0, 0, 360 * u); gr.addColorStop(0, '#000a'); gr.addColorStop(1, '#0000'); g.fillStyle = gr; g.fillRect(0, 0, W, 360 * u);
     gr = g.createLinearGradient(0, H - 520 * u, 0, H); gr.addColorStop(0, '#0000'); gr.addColorStop(1, '#000c'); g.fillStyle = gr; g.fillRect(0, H - 520 * u, W, 520 * u);
