@@ -146,7 +146,7 @@ if (typeof document !== 'undefined' && !document.getElementById('stile-transizio
 
 // ---------------------------------------------------------------- cabina di commento (telecronisti disegnati)
 // Due personaggi originali in cuffia: il telecronista (baffi, giacca rossa) e la spalla tecnica (occhiali, gilet blu).
-// Compaiono in basso a sinistra solo mentre parlano; la bocca si apre e chiude a ritmo, chi parla si ingrandisce.
+// Compaiono solo mentre parlano, piccoli dentro il pulsante 🎙️ in alto; la bocca si apre e chiude a ritmo.
 function faccia({ pelle, capelli, giacca, baffi, occhiali }) {
   return `<svg viewBox="0 0 100 110" width="58" height="64" aria-hidden="true">
     <rect x="18" y="82" width="64" height="30" rx="14" fill="${giacca}"/>
@@ -163,29 +163,36 @@ function faccia({ pelle, capelli, giacca, baffi, occhiali }) {
     <ellipse class="bocca" cx="50" cy="71" rx="8" ry="2" fill="#5a1414"/>
   </svg>`;
 }
-export function creaCabina(contenitore, chiParla) {
+export function creaCabina(contenitore, chiParla, ancora = () => document.getElementById('voce')) {
+  // La cabina non copre più tabellone e pista (richiesta della persona): chi parla compare, piccolo, dentro il
+  // pulsante 🎙️ della barra in alto, con un anello del suo colore; se il pulsante non c'è, in alto a sinistra sotto la barra.
   const el = document.createElement('div');
   el.id = 'cabina'; el.setAttribute('aria-hidden', 'true');
-  el.innerHTML = `<div class="tc t1">${faccia({ pelle: '#f1c27d', capelli: '#3b2414', giacca: '#c8221d', baffi: true })}<small>Telecronaca</small></div>
-    <div class="tc t2">${faccia({ pelle: '#e0ac69', capelli: '#7a7a7a', giacca: '#0d4f7a', occhiali: true })}<small>Commento</small></div>`;
+  el.innerHTML = `<div class="tc t1">${faccia({ pelle: '#f1c27d', capelli: '#3b2414', giacca: '#c8221d', baffi: true })}</div>
+    <div class="tc t2">${faccia({ pelle: '#e0ac69', capelli: '#7a7a7a', giacca: '#0d4f7a', occhiali: true })}</div>`;
   const st = document.createElement('style');
-  st.textContent = `#cabina{position:fixed;left:8px;top:calc(max(10px,env(safe-area-inset-top)) + 250px);z-index:7;display:flex;gap:4px;pointer-events:none;
-    padding:6px 8px 4px;border-radius:14px;background:linear-gradient(#1d1a17e6,#2b2520e6);border:2px solid #c8a24a;box-shadow:0 4px 12px #0007;
-    opacity:0;transform:translateX(-120%);transition:opacity .25s,transform .35s cubic-bezier(.2,1.3,.4,1)}
+  st.textContent = `#cabina{position:fixed;z-index:8;pointer-events:none;width:44px;height:40px;border-radius:12px;overflow:hidden;
+    background:linear-gradient(#1d1a17,#2b2520);opacity:0;transform:scale(.6);transition:opacity .2s,transform .25s cubic-bezier(.2,1.3,.4,1)}
   #cabina.su{opacity:1;transform:none}
-  #cabina .tc{display:flex;flex-direction:column;align-items:center;transition:transform .2s,filter .2s;filter:saturate(.6) brightness(.8)}
-  #cabina .tc.parla{transform:scale(1.12);filter:none}
-  #cabina small{font:800 9px Nunito,sans-serif;color:#f6edd6;letter-spacing:.5px;text-transform:uppercase}`;
+  #cabina .tc{position:absolute;inset:0;display:none;align-items:center;justify-content:center;border-radius:12px}
+  #cabina .tc svg{width:40px;height:44px;margin-top:2px}
+  #cabina .t1{box-shadow:inset 0 0 0 3px #e2402f}#cabina .t2{box-shadow:inset 0 0 0 3px #3d8fd0}
+  #cabina .tc.parla{display:flex}`;
   document.head.append(st);
-  contenitore.append(el);
+  (document.body || contenitore).append(el);
   const t = [el.querySelector('.t1'), el.querySelector('.t2')];
   const bocche = t.map((x) => x.querySelector('.bocca'));
-  let spento = 0;
+  let ultimo = 1;
   setInterval(() => {
-    if (document.hidden || (!chiParla() && !el.classList.contains('su'))) return; // niente lavoro quando non si vede
+    if (document.hidden) return;
     const chi = chiParla();
-    if (chi) { el.classList.add('su'); spento = 0; } else if (++spento > 12) el.classList.remove('su');
-    t.forEach((x, i) => x.classList.toggle('parla', chi === i + 1));
+    if (!chi && !el.classList.contains('su')) return; // niente lavoro quando non si vede
+    const a = ancora?.();
+    const r = a && !a.hidden && a.offsetParent !== null ? a.getBoundingClientRect() : null;
+    if (r && r.width) { el.style.left = `${r.left}px`; el.style.top = `${r.top}px`; el.style.width = `${r.width}px`; el.style.height = `${r.height}px`; }
+    else { el.style.left = '8px'; el.style.top = 'calc(max(10px, env(safe-area-inset-top)) + 50px)'; }
+    if (chi) { ultimo = chi; el.classList.add('su'); } else el.classList.remove('su');
+    t.forEach((x, i) => x.classList.toggle('parla', (chi || ultimo) === i + 1));
     bocche.forEach((b, i) => b.setAttribute('ry', chi === i + 1 ? String(2 + Math.random() * 7) : '2'));
   }, 90);
   return el;

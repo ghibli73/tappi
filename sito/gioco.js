@@ -762,7 +762,17 @@ function fineLancioDopo() {
   aggiornaHud();
   if (P.tutorial) { setTimeout(() => regia.dopoGrandi(() => tutorialDopoTiro(P.tiriFatti, d)), 1500); return; }
   if (P.allenamento) { registraAllenamento(t, d); setTimeout(() => regia.dopoGrandi(prossimoTurno), 1400); return; }
-  setTimeout(() => regia.dopoGrandi(prossimoTurno), 2000);
+  setTimeout(() => regia.dopoGrandi(() => dopoTelecronaca(prossimoTurno)), 2000);
+}
+// Il turno dopo aspetta che i telecronisti abbiano finito la frase (la persona: "vengono troncati dal turno
+// successivo"); al massimo 7 s, poi si va avanti comunque.
+function dopoTelecronaca(fn, max = 7000) {
+  const id = P.id, t0 = performance.now();
+  const prova = () => {
+    if (P.id !== id) return;
+    if (!tele.staCommentando?.() || performance.now() - t0 > max) fn(); else setTimeout(prova, 150);
+  };
+  prova();
 }
 
 function fineMano() {

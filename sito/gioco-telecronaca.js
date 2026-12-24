@@ -153,6 +153,13 @@ function suonaClip(e, grande, chiave = e.tipo) {
   return true;
 }
 export const voceRegistrata = () => !!clip;
+/** Vero se un telecronista sta parlando o la spalla sta per rispondere: il gioco aspetta prima del turno dopo. */
+export function staCommentando() {
+  const ora = performance.now();
+  if (spallaAttesa && ora < spallaAttesa) return true;
+  if (inCorso?.au && !inCorso.au.paused && ora < inCorso.fine) return true;
+  return !!sintesi?.speaking;
+}
 /** Chi sta parlando adesso: 1 (telecronista), 2 (spalla) o 0. Per animare i telecronisti disegnati. */
 export function chiParla() {
   if (!inCorso?.au || inCorso.au.paused) return sintesi?.speaking ? 1 : 0;
@@ -162,12 +169,14 @@ export function chiParla() {
 // ---------------------------------------------------------------- seconda voce (commento tecnico)
 // Dopo la frase del telecronista, a volte risponde la "spalla" (clip 'spalla:<tipo>' in voce2.mp3);
 // fra un tiro e l'altro ogni tanto dice la sua ('spalla:attesa'). Così il commento è a due e meno ripetitivo.
-let timerSpalla = 0, ultimaSpalla = 0;
+let timerSpalla = 0, ultimaSpalla = 0, spallaAttesa = 0;
 function spalla(tipo, dopoMs, probabilita) {
   const k = `spalla:${tipo}`;
   if (!clip?.[k] || Math.random() > probabilita) return;
   clearTimeout(timerSpalla);
+  spallaAttesa = performance.now() + dopoMs + 3500; // finché la spalla non ha detto la sua il commento è "in corso"
   timerSpalla = setTimeout(() => {
+    spallaAttesa = 0;
     const ora = performance.now();
     if (inCorso && ora < inCorso.fine - 250) return; // il telecronista sta ancora parlando di altro
     if (ora - ultimaSpalla < 4000) return;
