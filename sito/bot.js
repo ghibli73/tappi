@@ -145,7 +145,9 @@ function viaLibera(mondo, angolo, zFino = mondo.pista.lunghezza) {
   const r = F.PARAMETRI_DEFAULT.tappo.raggio;
   const cerchi = [
     ...mondo.tappi.filter((t) => t.id !== ID_MIO && t.stato === 'fermo' && t.z > 0).map((t) => ({ x: t.x, z: t.z, raggio: t.raggio })),
-    ...ostacoliFissi(mondo.pista).map((o) => ({ x: o.x, z: o.z, raggio: o.raggio ?? 0.035 })),
+    // raggio della bottiglia: il suo, se no quello del tipo nel catalogo di fisica.js, se no 3 cm
+    ...ostacoliFissi(mondo.pista).map((o) => ({ x: o.x, z: o.z,
+      raggio: o.raggio ?? F.tipoBottiglia?.(o.tipo)?.raggio ?? 0.03 })),
   ];
   return cerchi.every((c) => {
     const proj = c.x * ux + c.z * uz;

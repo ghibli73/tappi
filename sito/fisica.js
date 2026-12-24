@@ -109,14 +109,30 @@ const idSuperficie = P => P.materiale ?? P.legno;
 const suonoTavola = P => `metallo-${legno(idSuperficie(P)).suono}`;
 const restSponde = P => P.restituzioneSponde ?? legno(idSuperficie(P)).restituzioneSponde;
 
-// Bottiglie-ostacolo: al massimo 3. Sono di vetro e pesano ~0,5 kg contro i 2 g del tappo:
-// per la fisica sono cilindri fermi (il tappo rimbalza, la bottiglia non si muove).
+// Bottiglie-ostacolo: al massimo 3. Bottiglia di birra da 33 cl: Ø 60 mm, alta 23 cm (come ambiente.js, amb.ostacoli.raggio), ~200 g vuota.
+// Contro un tappo di 2,3 g (87 volte più leggero) la bottiglia riceve al massimo ~0,1 m/s e l'attrito
+// col piano la ferma in ~1 mm, quindi per la fisica è un cilindro fermo; `spinta` nell'evento dice
+// quanto la farebbe tremare. Urto acciaio-vetro: restituzione 0,55 e attrito 0,2 sul colpo di striscio.
 export const MAX_OSTACOLI = 3;
-export const BOTTIGLIA_DEFAULT = Object.freeze({ tipo: 'bottiglia', raggio: 0.033, restituzione: 0.55 });
+export const BOTTIGLIA_DEFAULT = Object.freeze({ tipo: 'birra33', raggio: 0.030, altezza: 0.230, massa: 0.2, restituzione: 0.55, attrito: 0.2 });
+// Tipi di bottiglia (vetro, vuote), misure reali: raggio della base, altezza, massa.
+// Tutte molto più pesanti del tappo: restano ferme. Cambiano il bersaglio (diametro),
+// il suono (più grande e pesante = "clink" più grave) e quanto tremano (spinta ∝ 1/massa).
+export const TIPI_BOTTIGLIA = Object.freeze([
+  Object.freeze({ tipo: 'birra33',  nome: 'Birra 33 cl',          bevanda: 'birra', raggio: 0.030,  altezza: 0.230, massa: 0.200 }),
+  Object.freeze({ tipo: 'birra25',  nome: 'Birra 25 cl',          bevanda: 'birra', raggio: 0.0285, altezza: 0.195, massa: 0.160 }),
+  Object.freeze({ tipo: 'steinie',  nome: 'Birra 33 cl bassa',    bevanda: 'birra', raggio: 0.032,  altezza: 0.165, massa: 0.230 }),
+  Object.freeze({ tipo: 'birra66',  nome: 'Birra 66 cl',          bevanda: 'birra', raggio: 0.0365, altezza: 0.290, massa: 0.380 }),
+  Object.freeze({ tipo: 'cola20',   nome: 'Cola 20 cl', bevanda: 'cola', raggio: 0.026,  altezza: 0.185, massa: 0.250 }),
+  Object.freeze({ tipo: 'cola33',   nome: 'Cola 33 cl', bevanda: 'cola', raggio: 0.0305, altezza: 0.215, massa: 0.320 }),
+]);
+export function tipoBottiglia(tipo) { return TIPI_BOTTIGLIA.find(b => b.tipo === tipo) ?? null; }
+
 function normalizzaOstacoli(lista) {
   const l = (lista || []).filter(o => o && o.attivo !== false);
   if (l.length > MAX_OSTACOLI) throw new Error(`Al massimo ${MAX_OSTACOLI} ostacoli (ricevuti ${l.length})`);
-  return l.map((o, i) => ({ ...BOTTIGLIA_DEFAULT, ...o, id: o.id ?? `bottiglia${i + 1}` }));
+  // precedenza: misure passate (dall'ambiente) > tipo del catalogo > default
+  return l.map((o, i) => ({ ...BOTTIGLIA_DEFAULT, ...(tipoBottiglia(o.tipo) || {}), ...o, id: o.id ?? `bottiglia${i + 1}` }));
 }
 
 // Valori di default delle irregolarità, se ambiente.js non li indica.
@@ -456,9 +472,19 @@ export function passo(mondo, dt = mondo.simulazione.dt) {
       const vn = t.vx * nx + t.vz * nz;
       if (vn >= 0) continue;
       const e = Math.min(o.restituzione ?? BOTTIGLIA_DEFAULT.restituzione, t.restituzione ?? 1);
-      t.vx -= (1 + e) * vn * nx; t.vz -= (1 + e) * vn * nz;
-      t.omega += ((t.vx * -nz + t.vz * nx) / t.raggio) * 0.1;
-      eventi.push({ tipo: 'urtoOstacolo', a: t.id, id: t.id, ostacolo: o.id, velocita: -vn, intensita: intensita(vn),
+      const mu = o.attrito ?? BOTTIGLIA_DEFAULT.attrito;
+      // componente tangenziale (colpo di striscio): l'attrito sul vetro la riduce e fa girare il tappo
+      const tx = -nz, tz = nx, vt = t.vx * tx + t.vz * tz;
+      const dvt = Math.min(Math.abs(vt), mu * (1 + e) * -vn) * Math.sign(vt);
+      t.vx += -(1 + e) * vn * nx - dvt * tx;
+      t.vz += -(1 + e) * vn * nz - dvt * tz;
+      t.omega += dvt / t.raggio;
+      const mB = o.massa ?? BOTTIGLIA_DEFAULT.massa;
+      eventi.push({ tipo: 'urtoOstacolo', a: t.id, id: t.id, ostacolo: o.id, velocita: -vn, intensita: intensita(vn, 3.5),
+        striscio: Math.abs(vt), spinta: (t.massa * (1 + e) * -vn) / mB, direzione: { x: -nx, z: -nz },
+        tipoBottiglia: o.tipo, raggioBottiglia: ro, altezzaBottiglia: o.altezza ?? null, massaBottiglia: mB,
+        // tono: 1 = bottiglia da 33 cl; < 1 più grave (più grande/pesante), > 1 più acuto
+        tono: Math.sqrt(BOTTIGLIA_DEFAULT.massa / mB) * (BOTTIGLIA_DEFAULT.raggio / ro),
         materiale: 'metallo-vetro', x: t.x, z: t.z });
     }
   }

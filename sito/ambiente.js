@@ -918,11 +918,142 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
 
   // --- ostacoli: bottiglie ferme in pista (da 0 a 3, le posizioni le sceglie il gameplay) ------------------
   // Base di raggio 0,033 m (= cilindro della fisica), alta 23,6 cm. colpita(id, intensita) la fa tremare.
-  const OST = { raggio: 0.033, altezza: 0.236, max: 3 };
-  const COLORI_OST = [['#4a2a0c', '#c8102e'], ['#1f4d1c', '#c9a227'], ['#24425e', '#d8d8d8']];
+  // misura reale di una bottiglia di birra da 33 cl: base 6 cm, alta 23 cm (il tappo è largo 3,2 cm); raggio = cilindro della fisica
+  const OST = { raggio: 0.030, altezza: 0.23, max: 3 };
+  // tipi in scala reale, senza marchi né forme registrate. raggio = base, la fisica usa questo cilindro.
+  const TIPI_OST = { // stessi id, misure e masse di TIPI_BOTTIGLIA in fisica.js (vetro vuoto); marchi tutti inventati
+    birra33: { nome: 'Birra 33 cl', raggio: 0.030, altezza: 0.23, massa: 0.200, spalla: 0.58, collo: 0.013, vetro: '#5b3410', liquido: '#7a4310', tappo: '#c9a227',
+      marchio: { nome: 'Birra del Tappo', tipo: 'BIONDA LANCIATA', nota: 'Birra chiara · 4,8% vol', dal: 'dal 1923', fondo: '#f3e7c9', inchiostro: '#a3121c', oro: '#c9a227', stemma: 'tappo' } },
+    birra25: { nome: 'Birra 25 cl', raggio: 0.0285, altezza: 0.195, massa: 0.160, spalla: 0.55, collo: 0.0125, vetro: '#5b3410', liquido: '#8a4c12', tappo: '#1d4f91',
+      marchio: { nome: 'Fascia Tre', tipo: 'LAGER', nota: 'Bassa fermentazione · 4,5% vol', dal: 'dal 1958', fondo: '#1d3f7a', inchiostro: '#f6ecd6', oro: '#e0b84a', stemma: 'tre' } },
+    steinie: { nome: 'Birra 33 cl bassa', raggio: 0.032, altezza: 0.165, massa: 0.230, spalla: 0.5, collo: 0.0135, vetro: '#3b2008', liquido: '#5a1e08', tappo: '#7a1a12', tozza: true,
+      marchio: { nome: 'Muro di Gomma', tipo: 'ROSSA DOPPIO MALTO', nota: 'Birra ambrata · 6,2% vol', dal: 'dal 1911', fondo: '#2a1a12', inchiostro: '#f0c36a', oro: '#d9a441', stemma: 'muro' } },
+    birra66: { nome: 'Birra 66 cl', raggio: 0.0365, altezza: 0.29, massa: 0.380, spalla: 0.6, collo: 0.0135, vetro: '#24532a', liquido: '#9a6a1a', tappo: '#d8d8d8',
+      marchio: { nome: 'Gran Sponda', tipo: 'SPECIALE', nota: 'Birra da tavola · 5,1% vol', dal: 'dal 1936', fondo: '#f6f1e2', inchiostro: '#1f4d1c', oro: '#b8932a', stemma: 'spighe' } },
+    cola20:  { nome: 'Bibita 20 cl', raggio: 0.026, altezza: 0.185, massa: 0.250, spalla: 0.62, collo: 0.0125, vetro: '#d8f0e2', chiaro: true, liquido: '#160602', tappo: '#b3121a', costine: true,
+      marchio: { nome: 'Spuma Nera', tipo: 'BIBITA FRIZZANTE', nota: 'gusto cola · con zucchero', dal: 'dal 1949', fondo: '#b3121a', inchiostro: '#ffffff', oro: '#ffd27a', stemma: 'bolle' } },
+    cola33:  { nome: 'Bibita 33 cl', raggio: 0.0305, altezza: 0.215, massa: 0.320, spalla: 0.62, collo: 0.013, vetro: '#d8f0e2', chiaro: true, liquido: '#160602', tappo: '#111111', costine: true,
+      marchio: { nome: 'Nerella', tipo: 'COLA DEL BAR', nota: 'bibita analcolica · 33 cl', dal: 'dal 1962', fondo: '#111111', inchiostro: '#ff4a3a', oro: '#e8e8e8', stemma: 'stella' } },
+  };
+  // il vetro "da bibita" è dritto con costine: nessuna forma sagomata di marca
+
+  // etichetta elaborata (canvas avvolto attorno al vetro): carta, cornici, stemma, nome, medaglie, testo piccolo, codice a barre
+  function disegnaEtichetta(m, cl, collarino = false) {
+    const W = collarino ? 512 : 1024, H = collarino ? 96 : 320;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    g.fillStyle = m.fondo; g.fillRect(0, 0, W, H);
+    // grana della carta
+    for (let i = 0; i < W * H / 60; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,0,0'},${Math.random() * 0.05})`; g.fillRect(Math.random() * W, Math.random() * H, 2, 2); }
+    const serif = (px, peso = 'bold') => `${peso} ${px}px Georgia, "Times New Roman", serif`;
+    const testo = (s, x, y, px, col, { peso = 'bold', al = 'center', max, contorno } = {}) => {
+      g.font = serif(px, peso); g.textAlign = al; g.textBaseline = 'middle';
+      if (contorno) { g.lineWidth = px * 0.12; g.strokeStyle = contorno; g.strokeText(s, x, y, max); }
+      g.fillStyle = col; g.fillText(s, x, y, max);
+    };
+    if (collarino) {
+      g.strokeStyle = m.oro; g.lineWidth = 6; g.strokeRect(6, 6, W - 12, H - 12);
+      testo(m.nome.toUpperCase(), W / 2, H / 2 - 4, 34, m.inchiostro, { max: W - 60 });
+      testo(m.dal, W / 2, H - 22, 16, m.oro, { peso: 'italic' });
+      return c;
+    }
+    // il fronte è al centro (x = W/2), il retro con ingredienti e codice a barre ai lati
+    const cx = W / 2;
+    g.strokeStyle = m.oro; g.lineWidth = 10; g.strokeRect(5, 5, W - 10, H - 10);
+    g.lineWidth = 2; g.strokeRect(18, 18, W - 36, H - 36);
+    // fregi agli angoli del riquadro centrale
+    const x0 = cx - 230, x1 = cx + 230;
+    g.fillStyle = m.oro;
+    for (const [x, y] of [[x0, 30], [x1, 30], [x0, H - 30], [x1, H - 30]]) { g.beginPath(); g.arc(x, y, 7, 0, Math.PI * 2); g.fill(); }
+    g.beginPath(); g.moveTo(x0, 30); g.lineTo(x1, 30); g.moveTo(x0, H - 30); g.lineTo(x1, H - 30); g.strokeStyle = m.oro; g.lineWidth = 3; g.stroke();
+    // stemma
+    const sy = 96;
+    g.save(); g.translate(cx, sy);
+    g.fillStyle = m.oro; g.beginPath(); g.ellipse(0, 0, 70, 52, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = m.fondo; g.beginPath(); g.ellipse(0, 0, 62, 45, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = m.inchiostro; g.strokeStyle = m.inchiostro; g.lineWidth = 3;
+    if (m.stemma === 'tappo') { g.beginPath(); for (let i = 0; i < 42; i++) { const a = i / 42 * Math.PI * 2, r = i % 2 ? 26 : 31; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill(); g.fillStyle = m.fondo; g.fillRect(-14, -14, 28, 7); g.fillRect(-4, -14, 8, 28); }
+    else if (m.stemma === 'tre') { testo('3', 0, 3, 64, m.inchiostro, { contorno: m.oro }); }
+    else if (m.stemma === 'muro') { for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) g.fillRect(-36 + k * 18 + (r % 2) * 9, -24 + r * 12, 16, 10); }
+    else if (m.stemma === 'spighe') { for (const s of [-1, 1]) for (let k = 0; k < 6; k++) { g.beginPath(); g.ellipse(s * (10 + k * 3), 22 - k * 9, 5, 9, s * 0.5, 0, Math.PI * 2); g.fill(); } g.fillRect(-2, -30, 4, 60); }
+    else if (m.stemma === 'bolle') { for (let k = 0; k < 9; k++) { g.beginPath(); g.arc(Math.sin(k * 2.3) * 28, 25 - k * 6, 4 + (k % 3) * 3, 0, Math.PI * 2); g.stroke(); } }
+    else if (m.stemma === 'stella') { g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 14 : 34; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill(); }
+    g.restore();
+    // nastro con il nome
+    const ny = 190;
+    g.fillStyle = m.inchiostro; g.beginPath(); g.moveTo(cx - 260, ny - 34); g.lineTo(cx + 260, ny - 34); g.lineTo(cx + 240, ny); g.lineTo(cx + 260, ny + 34); g.lineTo(cx - 260, ny + 34); g.lineTo(cx - 240, ny); g.fill();
+    testo(m.nome, cx, ny + 2, 50, m.fondo, { max: 460 });
+    testo(m.tipo, cx, 246, 24, m.inchiostro, { max: 420 });
+    testo(m.nota, cx, 276, 17, m.inchiostro, { peso: 'italic', max: 420 });
+    // medaglie ai lati del nome
+    for (const s of [-1, 1]) {
+      const mx = cx + s * 175, my = 92;
+      g.fillStyle = m.oro; g.beginPath(); g.arc(mx, my, 30, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = m.fondo; g.lineWidth = 2; g.beginPath(); g.arc(mx, my, 24, 0, Math.PI * 2); g.stroke();
+      testo(s < 0 ? 'ORO' : m.dal.replace('dal ', ''), mx, my, 15, m.fondo);
+    }
+    testo(m.dal, cx, 150, 16, m.oro, { peso: 'italic' });
+    // retro: ingredienti, volume e codice a barre (ai due lati, si vede girando la bottiglia)
+    const righe = ['Ingredienti: acqua, ' + (m.tipo.includes('BIBITA') || m.tipo.includes('COLA') ? 'zucchero, anidride carbonica, aromi' : 'malto d\'orzo, luppolo'), 'Conservare in luogo fresco e asciutto', `${cl} — vuoto a rendere`, 'Prodotto nel Campionato dei Tappi'];
+    righe.forEach((r, i) => testo(r, 130, 80 + i * 26, 14, m.inchiostro, { peso: 'normal', max: 200 }));
+    g.fillStyle = '#fff'; g.fillRect(W - 230, 200, 170, 80);
+    g.fillStyle = '#000'; for (let x = 0; x < 150; x += 3) if ((x * 7919) % 5 < 3) g.fillRect(W - 220 + x, 206, (x % 4) + 1, 60);
+    testo('8 012345 678905', W - 145, 273, 11, '#000', { peso: 'normal' });
+    testo(cl, W - 145, 120, 40, m.inchiostro);
+    return c;
+  }
+  const texDa = (c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  function creaOstacolo(t) {
+    const g = new THREE.Group();
+    const R = t.raggio, H = t.altezza, c = t.collo, hs = H * t.spalla;
+    const punti = t.tozza
+      ? [[0, 0.004], [R * 0.6, 0.002], [R * 0.93, 0], [R, R * 0.3], [R, hs], [R * 0.75, hs + H * 0.12], [c * 1.2, H * 0.78], [c, H * 0.93], [c * 1.2, H * 0.955], [c * 1.15, H * 0.985], [c * 0.95, H], [0, H]]
+      : [[0, 0.004], [R * 0.6, 0.002], [R * 0.93, 0], [R, R * 0.3], [R, hs], [R * 0.9, hs + H * 0.05], [c * 1.15, H * 0.82], [c, H * 0.95], [c * 1.2, H * 0.965], [c * 1.15, H * 0.985], [c * 0.95, H], [0, H]];
+    // vetro: lucido, riflessi dell'ambiente, colore e trasparenza del vetro vero (chiaro per le bibite, ambra o verde per le birre)
+    const vetro = new THREE.MeshPhysicalMaterial({
+      color: t.vetro, roughness: 0.04, metalness: 0, ior: 1.5, clearcoat: 1, clearcoatRoughness: 0.03,
+      transparent: true, opacity: t.chiaro ? 0.16 : 0.6, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.6,
+      specularIntensity: 1, sheen: 0,
+    });
+    const corpo = new THREE.Mesh(new THREE.LatheGeometry(punti.map(([x, y]) => new THREE.Vector2(x, y)), 40), vetro);
+    corpo.renderOrder = 3; g.add(corpo);
+    // liquido (le bottiglie sono piene e tappate): fino al collo, con l'aria sotto il tappo
+    const k = 0.9, livello = H * (t.tozza ? 0.84 : 0.86);
+    const pl = punti.filter(([, y]) => y < livello).map(([x, y]) => [x * k, Math.max(0.003, y)]);
+    pl.push([c * k, livello], [0, livello]);
+    const liq = new THREE.Mesh(new THREE.LatheGeometry(pl.map(([x, y]) => new THREE.Vector2(x, y)), 28),
+      new THREE.MeshStandardMaterial({ color: t.liquido, roughness: 0.15, transparent: !t.chiaro, opacity: t.chiaro ? 1 : 0.92 }));
+    liq.renderOrder = 2; g.add(liq);
+    // fondo spesso, più scuro
+    const fondo = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.92, R * 0.92, 0.006, 32), new THREE.MeshStandardMaterial({ color: t.vetro, roughness: 0.1, transparent: true, opacity: 0.85 }));
+    fondo.position.y = 0.003; g.add(fondo);
+    if (t.costine) for (let i = 0; i < 12; i++) { // costine verticali del vetro da bibita
+      const a = (i / 12) * Math.PI * 2, cs = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0012, hs * 0.5, 6), vetro);
+      cs.position.set(Math.cos(a) * R * 1.01, R * 0.35 + hs * 0.25, Math.sin(a) * R * 1.01); g.add(cs);
+    }
+    // etichetta principale (avvolge 3/4 del vetro) e collarino
+    const cl = t.nome.match(/\d+ cl/)?.[0] ?? '33 cl';
+    const hE = t.costine ? hs * 0.28 : hs * 0.5, yE = t.costine ? hs * 0.86 : hs * 0.48;
+    const giro = Math.PI * 1.5;
+    const et = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.012, R * 1.012, hE, 40, 1, true, -giro / 2 + Math.PI, giro),
+      new THREE.MeshStandardMaterial({ map: texDa(disegnaEtichetta(t.marchio, cl)), roughness: 0.55, side: THREE.DoubleSide }));
+    et.position.y = yE; et.renderOrder = 4; g.add(et);
+    const rc = c * 1.12, yC = H * 0.86;
+    const coll = new THREE.Mesh(new THREE.CylinderGeometry(rc, rc * 1.08, H * 0.05, 28, 1, true),
+      new THREE.MeshStandardMaterial({ map: texDa(disegnaEtichetta(t.marchio, cl, true)), roughness: 0.5, metalness: 0.2 }));
+    coll.position.y = yC; coll.renderOrder = 4; g.add(coll);
+    // tappo corona: 21 denti, metallo verniciato, con il bordo crespato
+    const tp = new THREE.Mesh(geoTappoOst, new THREE.MeshStandardMaterial({ color: t.tappo, metalness: 0.75, roughness: 0.32 }));
+    tp.position.y = H + 0.002; g.add(tp);
+    const top = new THREE.Mesh(new THREE.CircleGeometry(0.0128, 24).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: t.tappo, metalness: 0.6, roughness: 0.25 }));
+    top.position.y = H + 0.0052; g.add(top);
+    for (const m of [corpo, liq, fondo, et, tp]) m.castShadow = true;
+    return g;
+  }
+  const ORDINE_OST = Object.keys(TIPI_OST);
   const ostacoli = new Map();
   const gruppoOstacoli = new THREE.Group(); gruppoOstacoli.name = 'ostacoli'; radice.add(gruppoOstacoli);
-  const geoTappoOst = new THREE.CylinderGeometry(0.0145, 0.0155, 0.006, 21);
+  const geoTappoOst = new THREE.CylinderGeometry(0.0135, 0.0162, 0.0065, 21, 1, true);
   function togliOstacoli() {
     for (const o of ostacoli.values()) { gruppoOstacoli.remove(o.g); o.g.traverse((m) => { if (m.isMesh) { m.geometry !== geoTappoOst && m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); } }); }
     ostacoli.clear();
@@ -930,13 +1061,14 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
   function impostaOstacoli(lista = []) {
     togliOstacoli();
     lista.slice(0, OST.max).forEach((o, i) => {
-      const g = creaBottiglia();
-      const [vetro, tappo] = COLORI_OST[i % COLORI_OST.length];
-      g.children[0].material.color.set(vetro);
-      const tp = new THREE.Mesh(geoTappoOst, new THREE.MeshStandardMaterial({ color: tappo, metalness: 0.8, roughness: 0.3 }));
-      tp.position.y = 0.239; tp.castShadow = true; g.add(tp);
-      g.traverse((m) => { if (m.isMesh) m.castShadow = true; });
-      g.rotation.y = (i * 2.3) % (Math.PI * 2);
+      let tipo = o.tipo;
+      if (tipo === 'caso') tipo = ORDINE_OST[Math.floor(Math.random() * ORDINE_OST.length)];
+      if (!TIPI_OST[tipo]) tipo = 'birra33'; // anche 'bottiglia'
+      const base = TIPI_OST[tipo];
+      const t = (o.raggio || o.altezza) ? { ...base, raggio: o.raggio ?? base.raggio, altezza: o.altezza ?? base.altezza } : base;
+      const g = creaOstacolo(t);
+      g.userData.tipo = tipo; g.userData.misure = { raggio: t.raggio, altezza: t.altezza, massa: o.massa ?? base.massa };
+      g.rotation.y = ((i * 0.37) % 0.6) - 0.3; // etichetta verso la zona di lancio, un po' girata
       g.position.set(o.x ?? 0, 0, o.z ?? 1.5);
       gruppoOstacoli.add(g);
       ostacoli.set(o.id ?? i, { g, t: 9, a: 0, dir: 0, rotY: g.rotation.y });
@@ -945,9 +1077,15 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
   }
   function colpitaOstacolo(id, intensita = 0.5, da) {
     const o = ostacoli.get(id); if (!o) return;
-    o.t = 0; o.a = 0.025 + 0.11 * Math.min(1, Math.max(0, intensita));
-    // si inclina dalla parte opposta al colpo (da = {x,z} del tappo, se c'è)
-    o.dir = da ? Math.atan2(o.g.position.x - da.x, o.g.position.z - da.z) : Math.random() * Math.PI * 2;
+    // forma della fisica: colpita(id, { spinta m/s (~0,01-0,06), direzione {x,z} }); oppure intensita 0..1 e {x,z} del tappo
+    let k = intensita, dir = null;
+    if (intensita && typeof intensita === 'object') {
+      k = (intensita.spinta ?? 0.03) / 0.06;
+      const d = intensita.direzione; if (d && (d.x || d.z)) dir = Math.atan2(d.x, d.z);
+    }
+    o.t = 0; o.a = 0.025 + 0.11 * Math.min(1, Math.max(0, k));
+    // si inclina nel verso della spinta (o dalla parte opposta al tappo)
+    o.dir = dir ?? (da ? Math.atan2(o.g.position.x - da.x, o.g.position.z - da.z) : Math.random() * Math.PI * 2);
   }
   function aggiornaOstacoli(dt) {
     for (const o of ostacoli.values()) {
@@ -1609,7 +1747,9 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
     /** Bottiglie-ostacolo: imposta([{ id, x, z }]) (max 3), togli(), colpita(id, intensita 0..1, {x,z} del tappo). */
     ostacoli: {
       imposta: impostaOstacoli, togli: togliOstacoli, colpita: colpitaOstacolo,
-      get lista() { return [...ostacoli.entries()].map(([id, o]) => ({ id, x: o.g.position.x, z: o.g.position.z, raggio: OST.raggio })); },
+      get lista() { return [...ostacoli.entries()].map(([id, o]) => ({ id, tipo: o.g.userData.tipo, x: o.g.position.x, z: o.g.position.z, ...o.g.userData.misure })); },
+      /** [{ id, nome, marchio, raggio, altezza (m), massa (kg) }], stessi id di TIPI_BOTTIGLIA in fisica.js */
+      tipi: Object.entries(TIPI_OST).map(([id, t]) => ({ id, nome: t.nome, marchio: t.marchio.nome, raggio: t.raggio, altezza: t.altezza, massa: t.massa })),
       raggio: OST.raggio, altezza: OST.altezza, max: OST.max,
     },
     /** Riflettore che segue il tappo: parte da solo con telecamera.segui; segui(oggetto | null) per guidarlo a mano. */

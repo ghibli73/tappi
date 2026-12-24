@@ -480,7 +480,11 @@ function preparaOstacoli() {
   const n = P.rete || P.torneo || P.tutorial || P.sfida ? 0 : Math.max(0, Math.min(3, sceltaOstacoli));
   const lista = [];
   for (let k = 0; lista.length < n && k < 200; k++) {
-    const o = { id: `bottiglia${lista.length + 1}`, tipo: 'bottiglia', raggio: 0.033, x: (Math.random() * 2 - 1) * Math.min(0.2, larghezza / 2 - 0.08), z: 0.8 + Math.random() * (zMuro - 1.5) };
+    // tipi di bottiglia (birra, cola…) se l'ambiente li offre: misure dall'ambiente, così urto e disegno coincidono
+    const tipi = amb.ostacoli?.tipi;
+    const tipo = Array.isArray(tipi) && tipi.length ? (tipi[Math.floor(Math.random() * tipi.length)].id ?? tipi[0]) : 'bottiglia';
+    const mis = (Array.isArray(tipi) && tipi.find?.((x) => x.id === tipo)) || {};
+    const o = { id: `bottiglia${lista.length + 1}`, tipo, raggio: mis.raggio ?? amb.ostacoli?.raggio ?? 0.030, ...(mis.altezza ? { altezza: mis.altezza } : {}), ...(mis.massa ? { massa: mis.massa } : {}), x: (Math.random() * 2 - 1) * Math.min(0.2, larghezza / 2 - 0.08), z: 0.8 + Math.random() * (zMuro - 1.5) };
     if (lista.every((q) => Math.hypot(q.x - o.x, q.z - o.z) > 0.25)) lista.push(o);
   }
   P.ostacoli = lista;
@@ -1759,7 +1763,7 @@ function ciclo() {
     let eventi;
     try { eventi = fis.passo(dt); } catch (e) { console.error(e); }
     suoni.eventi(eventi);
-    if (Array.isArray(eventi)) for (const x of eventi) if (x.tipo === 'urtoOstacolo') { try { amb.ostacoli?.colpita?.(x.ostacolo, x.intensita ?? 0.5, { x: x.x, z: x.z }); } catch {} }
+    if (Array.isArray(eventi)) for (const x of eventi) if (x.tipo === 'urtoOstacolo') { try { amb.ostacoli?.colpita?.(x.ostacolo, x.spinta != null ? { spinta: x.spinta, direzione: x.direzione } : x.intensita ?? 0.5, { x: x.x, z: x.z }); } catch {} }
     if (P.cronaca && Array.isArray(eventi)) {
       const id = P.attivo?.id;
       for (const x of eventi) {
@@ -1821,7 +1825,7 @@ if (!new URLSearchParams(location.search).has('stanza') && !new URLSearchParams(
     icona: async (c, l) => { try { await mT?.caricaBandiere?.([c]); } catch {} return mT?.iconaTappoURL?.(c, l) || bandieraURL('stati', c); },
     vista: (v) => vista(v),
     sblocca: () => tele.sblocca(),
-    breve: (() => { try { return localStorage.getItem('tappi-intro-vista') === 'si'; } catch { return false; } })(),
+    breve: false, // la persona vuole sempre l'intro completa con la bottiglia (un tocco la salta)
   }).then(() => {
     try { localStorage.setItem('tappi-intro-vista', 'si'); } catch {}
     vista('lancio');

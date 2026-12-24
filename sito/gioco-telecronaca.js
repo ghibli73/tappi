@@ -93,10 +93,21 @@ const SENZA_CLIP_OK = new Set(['ciabattata', 'boomerang', 'quasi', 'siluro', 'du
 let clip = null, ultimoClip = 0, ultimoPezzo = '';
 let inCorso = null; // { ferma(), fine (ms) }
 const urlBase = new URL('./audio/telecronaca/', import.meta.url);
-fetch(new URL('elenco.json', urlBase)).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && typeof j === 'object') clip = j; }).catch(() => {});
+fetch(new URL('elenco.json', urlBase)).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && typeof j === 'object') { clip = j; for (const f of new Set(Object.values(j).map((v) => v.file))) lettore(f); } }).catch(() => {});
 const lettori = new Map(); // file -> HTMLAudioElement
+// Il file intero si scarica in memoria e si suona da un blob: così il salto al punto giusto è preciso anche
+// dove il server non permette di leggere un pezzo di file (l'app Android legge gli asset solo dall'inizio).
+const blob = new Map(); // file -> Promise<url|null>
+function preparaBlob(file) {
+  if (!blob.has(file)) blob.set(file, fetch(new URL(file, urlBase)).then((r) => (r.ok ? r.blob() : null)).then((b) => (b ? URL.createObjectURL(b) : null)).catch(() => null));
+  return blob.get(file);
+}
 function lettore(file) {
-  if (!lettori.has(file)) { const au = new Audio(new URL(file, urlBase).href); au.preload = 'auto'; lettori.set(file, au); }
+  if (!lettori.has(file)) {
+    const au = new Audio(); au.preload = 'auto'; au.dataset.pronto = '';
+    lettori.set(file, au);
+    preparaBlob(file).then((u) => { au.src = u || new URL(file, urlBase).href; au.dataset.pronto = '1'; au.load(); });
+  }
   return lettori.get(file);
 }
 // ultime frasi dette per ogni tipo: non si ripetono finché ce ne sono altre
@@ -122,8 +133,13 @@ function suonaClip(e, grande, chiave = e.tipo) {
   try { inCorso?.ferma(); } catch {}
   try {
     const au = lettore(voce.file);
+    if (!au.dataset.pronto || au.readyState < 1) return false; // file non ancora caricato: meglio tacere che dire la frase sbagliata
     let t = 0;
-    const via = () => { clearTimeout(t); t = setTimeout(() => au.pause(), (durata + 0.08) * 1000); au.play().catch(() => {}); };
+    const via = () => {
+      clearTimeout(t);
+      if (Math.abs(au.currentTime - inizio) > 0.25) { au.pause(); return; } // salto non riuscito: niente frase a caso
+      t = setTimeout(() => au.pause(), (durata + 0.08) * 1000); au.play().catch(() => {});
+    };
     au.pause();
     au.currentTime = inizio;
     if (au.seeking) au.addEventListener('seeked', via, { once: true }); else via();
@@ -164,7 +180,7 @@ export function commenta(e) {
     if (suonaClip(e, grandeC) && inCorso) spalla(e.tipo, Math.max(300, inCorso.fine - performance.now() - 50), grandeC ? 0.6 : 0.35);
     return;
   }
-  if (e.tipo === 'turno' && clip) { spalla('attesa', 900, 0.22); return; }
+  if (e.tipo === 'turno' && clip) return; // prima del tiro si sta zitti (la persona non vuole frasi prima dei tiri)
   // con la voce registrata non si mescola la voce del telefono per i tipi registrati; per i tipi nuovi senza clip
   // parla la voce del telefono, se c'è (non nella WebView dell'app)
   if (clip && !SENZA_CLIP_OK.has(e.tipo)) return;
