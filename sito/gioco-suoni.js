@@ -391,7 +391,7 @@ export function cue(nome, info = {}, tipo = '') {
   if (!pronto()) return;
   preparaFx();
   const t = ctx.currentTime + 0.005, k = Math.max(0.2, Math.min(1, info.intensita ?? 0.7));
-  const grande = ['perfetto', 'carambola', 'bocciata', 'jackpot', 'cappotto', 'vittoria', 'siluro', 'dueSuDue'].includes(tipo);
+  const grande = ['perfetto', 'carambola', 'bocciata', 'jackpot', 'cappotto', 'vittoria', 'siluro', 'dueSuDue', 'treSuTre'].includes(tipo);
   const triste = ['fuori', 'autogol', 'corto', 'ciabattata', 'boomerang', 'quasi'].includes(tipo);
   switch (nome) {
     case 'entra':

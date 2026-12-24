@@ -70,16 +70,21 @@ const FRASI = {
   quasi: (n, e) => a([`Per un pelo! ${n} manca il tre di pochissimo!`, `Noooo, a un soffio dalla fascia da tre!`]),
   siluro: (n) => a([`Un siluro! ${n} spara a tutta velocità!`, `Che missile, ${n}!`]),
   dueSuDue: (n) => a([`Due su due! ${n} non sbaglia più!`, `Ancora tre punti per ${n}! È in stato di grazia!`]),
+  treSuTre: (n, e) => a([`${e.serie ?? 3} su ${e.serie ?? 3}! ${n} è inarrestabile!`, `Ancora tre punti per ${n}, ${e.serie ?? 3} di fila!`]),
   pariMillimetro: () => a([`Fotofinish! Meno di un millimetro tra i due tappi!`, `Al millimetro! Servirà il righello!`]),
   record: (n, e) => a([`Nuovo record per ${n}!`, `${n} batte il suo record! ${cm(e.distanza)} dal muro!`]),
   // storico delle squadre (a inizio partita): il testo è già pronto nel sottotitolo
   storicoSerie: (n, e) => e.sottotitolo, storicoCrisi: (n, e) => e.sottotitolo, storicoFavorita: (n, e) => e.sottotitolo,
   storicoRecord: (n, e) => e.sottotitolo, storicoRivale: (n, e) => e.sottotitolo, storicoDebutto: (n, e) => e.sottotitolo,
 };
+// tipi senza clip proprie: si usa una clip registrata che dice la cosa giusta senza numeri sbagliati
+// (tre +3 di fila: la clip "Due su due!" sarebbe falsa, quella della fascia da tre no)
+const ALIAS_CLIP = { treSuTre: 'fascia3' };
+const ALIAS_SPALLA = { treSuTre: 'dueSuDue' };
 // i piccoli parlano solo a volte, per non riempire tutto di voce
 const PROBABILITA = { scontro: 0.45, rimbalzo: 0.6, sponda: 0.7, sorpasso: 0.7, autogol: 0.8, fuori: 0.5, corto: 0.4, turno: 0.3, fascia3: 0.8 };
 const GRANDI = new Set(['perfetto', 'carambola', 'bocciata', 'jackpot', 'cappotto', 'vittoria', 'matchPoint', 'inizio',
-  'ciabattata', 'boomerang', 'quasi', 'siluro', 'dueSuDue', 'pariMillimetro', 'record',
+  'ciabattata', 'boomerang', 'quasi', 'siluro', 'dueSuDue', 'treSuTre', 'pariMillimetro', 'record',
   'storicoSerie', 'storicoCrisi', 'storicoFavorita', 'storicoRecord', 'storicoRivale', 'storicoDebutto']);
 
 const SENZA_CLIP_OK = new Set(['ciabattata', 'boomerang', 'quasi', 'siluro', 'dueSuDue', 'pariMillimetro', 'record',
@@ -175,9 +180,10 @@ function spalla(tipo, dopoMs, probabilita) {
 export function commenta(e) {
   if (!attiva || !e?.tipo) return;
   const grandeC = GRANDI.has(e.tipo);
-  if (clip?.[e.tipo]) {
+  const ck = clip?.[e.tipo] ? e.tipo : clip?.[ALIAS_CLIP[e.tipo]] ? ALIAS_CLIP[e.tipo] : null;
+  if (ck) {
     if (!grandeC && Math.random() > (PROBABILITA[e.tipo] ?? 0.6)) return;
-    if (suonaClip(e, grandeC) && inCorso) spalla(e.tipo, Math.max(300, inCorso.fine - performance.now() - 50), grandeC ? 0.6 : 0.35);
+    if (suonaClip(e, grandeC, ck) && inCorso) spalla(ALIAS_SPALLA[e.tipo] || ck, Math.max(300, inCorso.fine - performance.now() - 50), grandeC ? 0.6 : 0.35);
     return;
   }
   if (e.tipo === 'turno' && clip) return; // prima del tiro si sta zitti (la persona non vuole frasi prima dei tiri)

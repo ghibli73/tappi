@@ -4,7 +4,7 @@
 // (amb.festeggia), ai suoni (gioco-suoni.js spettacolo) e a una scritta sullo schermo stile display a punti.
 // Formato dell'evento: { tipo, titolo, sottotitolo, punti, giocatore: { nome, stato, set }, intensita 0..1, posizione {x,z}, durata ms }
 
-export const PRIORITA = ['vittoria', 'perfetto', 'jackpot', 'cappotto', 'dueSuDue', 'carambola', 'bocciata', 'pariMillimetro', 'siluro', 'fascia3', 'quasi',
+export const PRIORITA = ['vittoria', 'perfetto', 'jackpot', 'cappotto', 'treSuTre', 'dueSuDue', 'carambola', 'bocciata', 'pariMillimetro', 'siluro', 'fascia3', 'quasi',
   'boomerang', 'rimbalzo', 'sponda', 'sorpasso', 'matchPoint', 'autogol', 'ciabattata', 'scontro', 'fuori', 'corto'];
 
 /**
@@ -53,7 +53,13 @@ export function analizzaTiro(c) {
   if (c.muro && me.d != null && c.maxZ != null && c.maxZ - (c.zMuro - me.d) > 1.0) add('boomerang', 'BOOMERANG!', 'la gomma lo rispedisce indietro', { intensita: 0.4, durata: 2200 });
   if (me.d != null && me.punti === 2 && me.d - 0.05 < 0.01) { const mm = Math.max(0.1, (me.d - 0.05) * 1000); add('quasi', 'PER UN PELO!', `mancava ${mm.toFixed(1).replace('.', ',')} mm al 3`, { mancava_mm: mm, intensita: 0.5, durata: 2000 }); }
   if (c.muro && (c.forza ?? 0) > 0.9) add('siluro', 'SILURO!', `${g.nome} a tutta velocità`, { intensita: 1, festa: 1, durata: 2200 });
-  if (me.punti >= 3 && c.precedenteDa3) add('dueSuDue', 'DUE SU DUE!', `${g.nome}: un altro +3`, { punti: 3, intensita: 1, festa: 1, durata: 2400 });
+  if (me.punti >= 3 && c.precedenteDa3) {
+    // conta davvero i +3 di fila: il terzo non è un "due su due" (segnalato dalla persona)
+    const k = Math.max(2, (c.serieDa3 || 1) + 1);
+    const N = ['', '', 'DUE', 'TRE', 'QUATTRO', 'CINQUE', 'SEI', 'SETTE', 'OTTO', 'NOVE', 'DIECI'][k] || String(k);
+    if (k === 2) add('dueSuDue', 'DUE SU DUE!', `${g.nome}: un altro +3`, { punti: 3, intensita: 1, festa: 1, durata: 2400, serie: 2 });
+    else add('treSuTre', `${N} SU ${N}!`, `${g.nome}: ${k} volte +3 di fila`, { punti: 3, intensita: 1, festa: 1, durata: 2600, serie: k });
+  }
   if (me.d != null) {
     for (const [id, x] of c.dopo) {
       if (id === c.attivo || x.g === g.id || x.d == null) continue;
@@ -92,7 +98,7 @@ export function analizzaMano(m) {
 // Eventi davvero spettacolari: la camera va sul tabellone e il gioco aspetta la fine dell'animazione.
 // Gli altri vanno solo sul tabellone, senza fermare il gioco.
 export const GRANDI = new Set(['perfetto', 'carambola', 'bocciata', 'jackpot', 'cappotto', 'vittoria',
-  'ciabattata', 'boomerang', 'quasi', 'siluro', 'dueSuDue', 'pariMillimetro']);
+  'ciabattata', 'boomerang', 'quasi', 'siluro', 'dueSuDue', 'treSuTre', 'pariMillimetro']);
 
 /**
  * Coda che mostra gli eventi uno alla volta.

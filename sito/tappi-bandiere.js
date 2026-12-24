@@ -1020,7 +1020,18 @@ for (const [c, , ops] of [...B_IT, ...B_EU, ...B_US]) OPS.set(c, ops);
 /** Capoluoghi di provincia: [{ codice, nome, regione }] in ordine alfabetico (regione = codice IT-XXX del set regioni). */
 export const CAPOLUOGHI = Object.freeze(B_CP.map(([codice, nome, regione]) => Object.freeze({ codice, nome, regione }))
   .sort((a, b) => a.nome.localeCompare(b.nome, 'it')));
-for (const [c, n] of B_CP) OPS.set(c, [['h', [AVORIO]], ['scudo', '#cfc6b2', 0.5, 0.42, 0.3], ['testo', '#3a3a3a', n.toUpperCase(), 0.5, 0.86, 0.11]]);
+// Finché manca lo stemma vero, ogni città ha un colore suo (tinte sparse con l'angolo aureo),
+// così due capoluoghi in pista non si confondono mai.
+function hslHex(h, s, l) {
+  const a = s * Math.min(l, 1 - l);
+  const f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); };
+  return `#${f(0)}${f(8)}${f(4)}`;
+}
+const COLORE_CAPOLUOGO = new Map(B_CP.map(([c], i) => [c, hslHex((i * 137.508) % 360, 0.62, 0.4 + 0.1 * (i % 3))]));
+for (const [c, n] of B_CP) {
+  const col = COLORE_CAPOLUOGO.get(c);
+  OPS.set(c, [['h', [col]], ['scudo', AVORIO, 0.5, 0.42, 0.32], ['scudo', col, 0.5, 0.42, 0.24], ['testo', W, n.toUpperCase(), 0.5, 0.86, 0.11]]);
+}
 
 /** Elenco degli stati in ordine alfabetico italiano: [{ codice, nome }] */
 export const STATI = Object.freeze(
@@ -1183,7 +1194,7 @@ export function bandieraCanvas(codice, larghezza = 96) {
 /** Colore principale della bandiera (primo colore disegnato), utile per la gonna del tappo. */
 export function coloreBandiera(codice) {
   const cc = String(codice).toUpperCase();
-  if (OPS_CAPOLUOGO.has(cc)) return STEMMI?.celle?.[cc]?.[3] ?? '#1f4e9c';
+  if (OPS_CAPOLUOGO.has(cc)) return STEMMI?.celle?.[cc]?.[3] ?? COLORE_CAPOLUOGO.get(cc);
   const ops = OPS.get(cc);
   if (!ops) return null;
   const [tipo, c] = ops[0];

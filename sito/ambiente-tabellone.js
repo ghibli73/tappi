@@ -782,17 +782,22 @@ const SPIRITOSE = {
     disegna(d, t, e, img) {
       const st = this;
       raggi(d, DW / 2, DH * 0.55, 16, 10, 120, t * 0.8, 'rgba(255,225,74,0.12)');
-      for (const [i, t0] of [[0, 0.1], [1, 0.6]]) {
+      // n tappi (e.serie, 2 per dueSuDue) che cadono uno dopo l'altro, sempre dentro il display
+      const n = Math.max(2, Math.min(8, e.serie ?? 2)), passo = Math.min(52, (DW - 30) / n), r = Math.min(13, passo * 0.42);
+      const dt0 = Math.min(0.5, 0.75 / (n - 1)), tFine = 0.1 + dt0 * (n - 1) + 0.25;
+      for (let i = 0; i < n; i++) {
+        const t0 = 0.1 + i * dt0;
         if (t < t0) continue;
+        const x = DW / 2 + (i - (n - 1) / 2) * passo;
         const yy = DH * 0.62 - (1 - rimb((t - t0) / 0.5)) * 60;
-        tappo(d, DW / 2 - 26 + i * 52, yy, 13, 0, img);
-        if (t > t0 + 0.3) testo(d, '+3', DW / 2 - 26 + i * 52 + 19, yy - 9, { px: 9, col: GIALLO, contorno: true });
+        tappo(d, x, yy, r, 0, img);
+        if (t > t0 + 0.3) testo(d, '+3', x + r * 1.4, yy - r * 0.7, { px: n > 4 ? 7 : 9, col: GIALLO, contorno: true });
       }
-      if (t > 0.85) {
+      if (t > tFine) {
         st.sc ??= scintille(50, DW / 2, DH * 0.5, 100, [GIALLO, VERDE, BLU, VIOLA, BIANCO], 3);
-        disegnaScintille(d, st.sc, t - 0.85);
+        disegnaScintille(d, st.sc, t - tFine);
         cornice(d, t, [GIALLO, VERDE, BLU, VIOLA]);
-        titoloZoom(d, t - 0.85, e.titolo || 'DUE SU DUE!', { y: DH * 0.25, px: 26, col: GIALLO });
+        titoloZoom(d, t - tFine, e.titolo || 'DUE SU DUE!', { y: DH * 0.25, px: 26, col: GIALLO });
         sotto(d, e.sottotitolo || e.giocatore?.nome, t, { ritardo: 1.2, y: DH * 0.92, px: 10 });
       }
     } },
@@ -834,7 +839,12 @@ ANIM.quasi = { ...SPIRITOSE.pelo, disegna(d, t, e, img) {
   SPIRITOSE.pelo.disegna.call(this, d, t, { ...e, sottotitolo: e.sottotitolo || (mm != null ? `mancava ${String(Math.round(mm * 10) / 10).replace('.', ',')} mm al 3` : 'a un passo dal 3') }, img);
 } };
 ANIM.fuoriPista = ANIM.fuori;
-ANIM.duesudue = ANIM.dueSuDue; ANIM.parimillimetro = ANIM.pariMillimetro; ANIM.fotofinish = ANIM.pariMillimetro;
+ANIM.duesudue = ANIM.dueSuDue;
+ANIM.treSuTre = { ...ANIM.dueSuDue, durata: 2.8, cue: (e) => { const n = Math.max(2, Math.min(8, e.serie ?? 3)), dt0 = Math.min(0.5, 0.75 / (n - 1));
+  const cs = []; for (let i = 0; i < n; i++) { cs.push(['tappo', 0.12 + i * dt0, { intensita: 0.6 }], ['colpo', 0.32 + i * dt0, { intensita: 0.6 + 0.4 * i / (n - 1) }]); }
+  const tf = 0.1 + dt0 * (n - 1) + 0.25; return [...cs, ['esplodi', tf], ['scorri', tf + 0.3, { da: 0, a: 3 * n, durata: 500 }], ['lampeggia', tf + 0.9, { n: 0 }]]; },
+  disegna(d, t, e, img) { ANIM.dueSuDue.disegna.call(this, d, t, { ...e, serie: e.serie ?? 3, titolo: e.titolo || 'TRE SU TRE!' }, img); } };
+ANIM.tresutre = ANIM.treSuTre; ANIM.parimillimetro = ANIM.pariMillimetro; ANIM.fotofinish = ANIM.pariMillimetro;
 const VARIANTI = {
   ciabattata: [SPIRITOSE.cortoLumaca, SPIRITOSE.piange, SPIRITOSE.pernacchia, SPIRITOSE.ops, SPIRITOSE.cortoSonno],
   fuori: [ANIM.fuori, SPIRITOSE.fuoriParacadute, SPIRITOSE.fuoriOrbita, SPIRITOSE.ops],

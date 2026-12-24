@@ -679,7 +679,7 @@ function lancia() {
   g.usati.add(g.durezza);
   g.rimasti--; P.tiriFatti++; g.ultimoTiro = P.tiriFatti;
   P.cronaca = { prima: fotografia(), puntoPrima: calcolaPunti().vincitore?.id ?? null, urti: [], muro: false, sponde: 0,
-    forza: r?.intensita ?? P.tiro.tensione, maxZ: -Infinity, precedenteDa3: !!g.ultimoDa3,
+    forza: r?.intensita ?? P.tiro.tensione, maxZ: -Infinity, precedenteDa3: !!g.ultimoDa3, serieDa3: g.serieDa3 || 0,
     giocatori: Object.fromEntries(P.giocatori.map((x) => [x.id, { nome: x.nome, stato: x.elemento, set: x.set }])) };
   P.fase = 'volo'; P.fermoDa = 0;
   segui(t.mesh);
@@ -751,6 +751,7 @@ function fineLancioDopo() {
   if (!(amb.tabellone?.evento && eventiTiro.some((e) => e.grande))) avviso(`${t.g.nome}: ${d == null ? 'fuori!' : fmt(d)}${punto ? `\n${punto}` : ''}`, 1700);
   ultimoTiro = { nome: t.g.nome, stato: t.g.elemento, distanza: d, testo: fmt(d) };
   t.g.ultimoDa3 = puntiTappo(d) >= 3;
+  t.g.serieDa3 = t.g.ultimoDa3 ? (t.g.serieDa3 || 0) + 1 : 0; // quanti +3 di fila (2 = due su due, 3 = tre su tre…)
   if (d != null && !P.tutorial && !P.sfida && !P.allenamento) { try { const ev = recordStorico(t.g, d); if (ev) eventiTiro.push(ev); } catch (e) { console.error(e); } }
   moviola.fine(eventiTiro, { nome: t.g.nome, attivo: t.id, testoDistanza: d == null ? 'FUORI' : fmt(d) });
   P.fase = 'attesa';
@@ -1341,6 +1342,38 @@ function recordStorico(g, d) {
   return { tipo: 'record', titolo: 'NUOVO RECORD!', sottotitolo: `${g.nome}: ${fmt(d)} (prima ${fmt(prima)})`, giocatore: { id: g.id, nome: g.nome, stato: g.elemento, set: g.set }, distanza: d, intensita: 0.8, durata: 2000 };
 }
 // a inizio partita una sola frase, la più interessante
+// Frasi d'apertura nelle partite di torneo (richiesta della persona): posizione in classifica, punti,
+// vittorie di fila, partita decisiva. La voce usa le clip registrate generiche dello stesso senso
+// (storicoSerie, storicoFavorita, storicoCrisi); il testo esatto va a schermo.
+function commentiTorneo(config) {
+  const ctx = config?.contesto; const out = [];
+  if (!ctx || !Array.isArray(ctx.giocatori)) return out;
+  const nomi = config.giocatori.map((g, i) => P.giocatori[i]?.nome || g.nome || g.nomeStato || g.stato);
+  const info = (i) => ({ nome: nomi[i], stato: config.giocatori[i]?.stato, set: config.giocatori[i]?.set });
+  const pt = (n) => `${n} ${n === 1 ? 'punto' : 'punti'}`;
+  const ord = (n) => `${n}ª`;
+  const gs = ctx.giocatori.slice(0, 2);
+  if (ctx.decisiva) out.push({ peso: 9, tipo: 'storicoFavorita', testo: `Partita decisiva: ${ctx.decisiva}.`, giocatore: info(0) });
+  if (ctx.tipo !== 'eliminazione' && gs.length === 2 && gs.every((x) => x?.posizione)) {
+    const [a, b] = gs;
+    if ((a.giocate || 0) + (b.giocate || 0) > 0) {
+      const testo = `${nomi[0]} ${ord(a.posizione)} nel girone con ${pt(a.punti ?? 0)}, ${nomi[1]} ${ord(b.posizione)} con ${pt(b.punti ?? 0)}.`;
+      const capo = a.posizione === 1 ? 0 : b.posizione === 1 ? 1 : -1;
+      out.push({ peso: capo >= 0 ? 7 : 6, tipo: capo >= 0 ? 'storicoFavorita' : 'storicoRivale', testo: capo >= 0 && Math.abs(a.posizione - b.posizione) >= 2 ? `${testo} La capolista è ${nomi[capo]}!` : a.posizione + b.posizione === 3 ? `Scontro al vertice! ${testo}` : testo, giocatore: info(Math.max(0, capo)) });
+    }
+  }
+  gs.forEach((x, i) => {
+    if (!x) return;
+    if ((x.serie ?? 0) >= 2) out.push({ peso: 5 + x.serie, tipo: 'storicoSerie', testo: (x.perse === 0 && x.vinte === x.serie ? `${nomi[i]} ha vinto tutte le ${x.serie} partite del torneo!` : `${nomi[i]} arriva da ${x.serie} vittorie di fila in questo torneo!`), giocatore: info(i) });
+    if (x.giaQualificata && ctx.tipo !== 'eliminazione') out.push({ peso: 5.5, tipo: 'storicoFavorita', testo: `${nomi[i]} è già sicura di passare il turno: gioca libera di testa!`, giocatore: info(i) });
+    if ((x.serie ?? 0) <= -2) out.push({ peso: 4 - x.serie, tipo: 'storicoCrisi', testo: `${nomi[i]} deve reagire: ${-x.serie} sconfitte di fila nel torneo.`, giocatore: info(i) });
+  });
+  if (ctx.tipo === 'eliminazione' && ctx.turno && gs.length === 2) {
+    const r = (x) => (x?.vinte != null ? `${x.vinte} ${x.vinte === 1 ? 'vittoria' : 'vittorie'}${x.perse ? ` e ${x.perse} ${x.perse === 1 ? 'sconfitta' : 'sconfitte'}` : ''}` : '');
+    if (r(gs[0]) && r(gs[1])) out.push({ peso: 6.5, tipo: 'storicoRivale', testo: `${ctx.turno}! ${nomi[0]} con ${r(gs[0])}, ${nomi[1]} con ${r(gs[1])} nel torneo.`, giocatore: info(0) });
+  }
+  return out;
+}
 function commentoStorico() {
   if (P.tutorial || P.sfida || P.allenamento || P.fase === 'menu') return;
   const x = leggiStorico();
@@ -1355,6 +1388,8 @@ function commentoStorico() {
     if (s.partite >= 5 && s.vinte / s.partite >= 0.7) candidati.push({ peso: 3, tipo: 'storicoFavorita', testo: `${g.nome} favorita: ha vinto ${s.vinte} partite su ${s.partite}.`, giocatore: info });
     if (s.record != null && s.partite >= 3) candidati.push({ peso: 1.5, tipo: 'storicoRecord', testo: `Record di ${g.nome}: ${fmt(s.record)} dal muro.`, giocatore: info });
   }
+  // nei tornei: classifica, punti, vittorie di fila dei due contendenti (config.contesto da campionati.js)
+  for (const c of commentiTorneo(P.torneo?.config)) candidati.push(c);
   if (gg.length === 2) {
     const [a, b] = gg, r = x[chiaveSq(a)]?.rivali?.[chiaveSq(b)];
     if (r && r[0] + r[1] >= 3) candidati.push({ peso: 4, tipo: 'storicoRivale', testo: `Sfida classica! ${a.nome}–${b.nome}: ${r[0]} a ${r[1]} nei precedenti.`, giocatore: { nome: a.nome, stato: a.elemento, set: a.set } });

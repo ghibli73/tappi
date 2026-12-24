@@ -823,7 +823,61 @@ export class Torneo {
     const f = this.d.fasi[p.fase];
     const g = (c) => { const s = this.d.squadre[c]; return { stato: c, nomeStato: s.nome, nome: s.umano ? s.giocatore : s.nome, tipo: s.umano ? 'umano' : 'bot', set: setDi(c) ?? this.d.set ?? 'stati', livello: s.umano ? null : s.livello, livelloBot: s.umano ? null : idLivelloBot(s.livello) }; };
     return { torneoId: this.d.id, partitaId: p.id, titolo: this.titoloPartita(p), torneo: this.d.nome, fase: f.nome,
-      eliminazioneDiretta: f.tipo === 'eliminazione', giocatori: [g(p.casa), g(p.ospite)] };
+      eliminazioneDiretta: f.tipo === 'eliminazione', giocatori: [g(p.casa), g(p.ospite)], contesto: this.contestoPartita(p) };
+  }
+
+  /** Numeri dei due contendenti per il commento d'apertura (classifica, serie, punti...). */
+  contestoPartita(p) {
+    const f = this.d.fasi[p.fase];
+    // su tutto il torneo, nelle partite già giocate in ordine
+    const storia = (c) => {
+      let vinte = 0, perse = 0, fatti = 0, subiti = 0, serie = 0;
+      for (const fz of this.d.fasi) for (const q of fz.partite) {
+        if (!q.risultato || (q.casa !== c && q.ospite !== c)) continue;
+        const io = q.casa === c ? 0 : 1, v = q.risultato.vincitore === io;
+        fatti += q.risultato.punti[io]; subiti += q.risultato.punti[1 - io];
+        if (v) { vinte++; serie = serie > 0 ? serie + 1 : 1; } else { perse++; serie = serie < 0 ? serie - 1 : -1; }
+      }
+      return { giocate: vinte + perse, vinte, perse, serie, fatti, subiti, diff: fatti - subiti };
+    };
+    if (f.tipo === 'eliminazione') {
+      const nome = f.turni[p.turno].nome;
+      const decisiva = p.finale ? 'chi vince è campione' : p.terzoPosto ? 'in palio il terzo posto' : nome === 'Semifinali' ? 'chi vince va in finale' : null;
+      return { tipo: 'eliminazione', turno: nome, fase: f.nome, decisiva,
+        giocatori: [p.casa, p.ospite].map((c) => ({ stato: c, nomeStato: nomeStato(c), ...storia(c) })) };
+    }
+    const tab = this.classifica(p.fase, p.girone), g = f.gironi[p.girone];
+    const pf = f.partite.filter((q) => q.girone === p.girone);
+    const restano = (c) => pf.filter((q) => !q.risultato && (q.casa === c || q.ospite === c)).length;
+    const riga = (c) => tab.find((x) => x.codice === c);
+    const certa = (c, o) => {
+      if (!f.passano) return null;
+      const r = riga(c), dopoVittoria = r.punti + PUNTI_VITTORIA;
+      // con la vittoria: passa di sicuro se meno di "passano" altre squadre possono arrivare ai suoi punti
+      const sopra = tab.filter((x) => x.codice !== c && x.punti + PUNTI_VITTORIA * (restano(x.codice) - (x.codice === o ? 1 : 0)) >= dopoVittoria).length;
+      if (sopra < f.passano) {
+        const ora = tab.filter((x) => x.codice !== c && x.punti + PUNTI_VITTORIA * restano(x.codice) >= r.punti).length;
+        if (ora >= f.passano) return `una vittoria qualifica ${nomeStato(c)}`;
+      }
+      // con la sconfitta (senza ripescaggio): fuori di sicuro se almeno "passano" altre sono già irraggiungibili
+      if (!f.ripescate) {
+        const max = r.punti + PUNTI_VITTORIA * (restano(c) - 1);
+        if (tab.filter((x) => x.codice !== c && (x.punti + (x.codice === o ? PUNTI_VITTORIA : 0)) > max).length >= f.passano
+          && tab.filter((x) => x.codice !== c && x.punti > r.punti + PUNTI_VITTORIA * restano(c)).length < f.passano)
+          return `${nomeStato(c)} perdendo è fuori`;
+      }
+      return null;
+    };
+    const decisive = [certa(p.casa, p.ospite), certa(p.ospite, p.casa)].filter(Boolean);
+    return { tipo: 'girone', fase: f.nome, girone: g.nome, giornata: p.giornata, giornate: Math.max(...pf.map((q) => q.giornata)),
+      passano: f.passano ?? null, decisiva: decisive.join('; ') || null,
+      giocatori: [p.casa, p.ospite].map((c) => {
+        const r = riga(c), t = storia(c);
+        return { stato: c, nomeStato: nomeStato(c), posizione: r.posizione, squadre: g.squadre.length, punti: r.punti,
+          giocate: r.giocate, vinte: r.vinte, perse: r.perse, serie: t.serie, diff: r.fatti - r.subiti, fatti: r.fatti, subiti: r.subiti,
+          restano: restano(c), giaQualificata: !!f.passano && tab.filter((x) => x.codice !== c && x.punti + PUNTI_VITTORIA * restano(x.codice) >= r.punti).length < f.passano,
+          torneo: { vinte: t.vinte, perse: t.perse, fatti: t.fatti } };
+      }) };
   }
   titoloPartita(p) {
     const f = this.d.fasi[p.fase];
