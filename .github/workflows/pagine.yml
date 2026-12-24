@@ -13,11 +13,18 @@ concurrency: { group: pages, cancel-in-progress: true }
 jobs:
   pubblica:
     runs-on: ubuntu-latest
-    environment: { name: github-pages, url: '${{ steps.dep.outputs.page_url }}' }
+    environment: { name: github-pages, url: '${{ steps.dep1.outputs.page_url || steps.dep2.outputs.page_url }}' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with: { path: sito }
-      - id: dep
+      # GitHub a volte non trova subito il pacchetto appena caricato: si riprova da soli
+      - id: dep1
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - if: steps.dep1.outcome == 'failure'
+        run: sleep 45
+      - id: dep2
+        if: steps.dep1.outcome == 'failure'
         uses: actions/deploy-pages@v5
