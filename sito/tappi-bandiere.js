@@ -5,7 +5,10 @@
 // su canvas qui sotto, usati come riserva finché la vera non è pronta o se manca.
 // Copre i 193 stati membri dell'ONU più i due osservatori (Città del Vaticano, Palestina).
 // Parte del modulo tappi.js (stesso agente). Interfaccia in docs/tappi.md.
-import { BANDIERE_VERE } from './bandiere/indice.js';
+import * as INDICE from './bandiere/indice.js';
+const BANDIERE_VERE = INDICE.BANDIERE_VERE ?? {};
+// stemmi dei capoluoghi: { file, lato, colonne, celle: { codice: [posizione, larghezza, altezza, coloreGonna] } }
+const STEMMI = INDICE.STEMMI_CAPOLUOGHI ?? null;
 
 // ---------------------------------------------------------------------------
 // Colori ricorrenti
@@ -888,6 +891,125 @@ const B_US = [
   ['US-WY', 'Wyoming', [['h', [ROSSO_USA]], ['rect', W, 0.04, 0.06, 0.92, 0.88], ['rect', BLU_USA, 0.07, 0.11, 0.86, 0.78], ['sagoma', W, 'bisonte', 0.5, 0.5, 0.33], ['disc', BLU_USA, 0.47, 0.53, 0.08]]],
 ];
 
+// ---------------------------------------------------------------------------
+// Capoluoghi di provincia italiani (set 'capoluoghi'): [codice, nome, regione].
+// Codice IT-<sigla della provincia> (Barletta-Andria-Trani ha tre capoluoghi: IT-BT, IT-BTA, IT-BTT).
+// La faccia vera è lo stemma della città, preso da un unico file (bandiere/capoluoghi.webp,
+// posizioni in bandiere/indice.js); finché non è caricato si vede uno scudo neutro col nome.
+// ---------------------------------------------------------------------------
+const AVORIO = '#f4efe2';
+const B_CP = [
+  ['IT-AG', 'Agrigento', 'IT-SIC'],
+  ['IT-AL', 'Alessandria', 'IT-PIE'],
+  ['IT-AN', 'Ancona', 'IT-MAR'],
+  ['IT-AO', 'Aosta', 'IT-VDA'],
+  ['IT-AP', 'Ascoli Piceno', 'IT-MAR'],
+  ['IT-AQ', "L'Aquila", 'IT-ABR'],
+  ['IT-AR', 'Arezzo', 'IT-TOS'],
+  ['IT-AT', 'Asti', 'IT-PIE'],
+  ['IT-AV', 'Avellino', 'IT-CAM'],
+  ['IT-BA', 'Bari', 'IT-PUG'],
+  ['IT-BG', 'Bergamo', 'IT-LOM'],
+  ['IT-BI', 'Biella', 'IT-PIE'],
+  ['IT-BL', 'Belluno', 'IT-VEN'],
+  ['IT-BN', 'Benevento', 'IT-CAM'],
+  ['IT-BO', 'Bologna', 'IT-EMR'],
+  ['IT-BR', 'Brindisi', 'IT-PUG'],
+  ['IT-BS', 'Brescia', 'IT-LOM'],
+  ['IT-BT', 'Barletta', 'IT-PUG'],
+  ['IT-BTA', 'Andria', 'IT-PUG'],
+  ['IT-BTT', 'Trani', 'IT-PUG'],
+  ['IT-BZ', 'Bolzano', 'IT-TAA'],
+  ['IT-CA', 'Cagliari', 'IT-SAR'],
+  ['IT-CB', 'Campobasso', 'IT-MOL'],
+  ['IT-CE', 'Caserta', 'IT-CAM'],
+  ['IT-CH', 'Chieti', 'IT-ABR'],
+  ['IT-CL', 'Caltanissetta', 'IT-SIC'],
+  ['IT-CN', 'Cuneo', 'IT-PIE'],
+  ['IT-CO', 'Como', 'IT-LOM'],
+  ['IT-CR', 'Cremona', 'IT-LOM'],
+  ['IT-CS', 'Cosenza', 'IT-CAL'],
+  ['IT-CT', 'Catania', 'IT-SIC'],
+  ['IT-CZ', 'Catanzaro', 'IT-CAL'],
+  ['IT-EN', 'Enna', 'IT-SIC'],
+  ['IT-FC', 'Forlì', 'IT-EMR'],
+  ['IT-FE', 'Ferrara', 'IT-EMR'],
+  ['IT-FG', 'Foggia', 'IT-PUG'],
+  ['IT-FI', 'Firenze', 'IT-TOS'],
+  ['IT-FM', 'Fermo', 'IT-MAR'],
+  ['IT-FR', 'Frosinone', 'IT-LAZ'],
+  ['IT-GE', 'Genova', 'IT-LIG'],
+  ['IT-GO', 'Gorizia', 'IT-FVG'],
+  ['IT-GR', 'Grosseto', 'IT-TOS'],
+  ['IT-IM', 'Imperia', 'IT-LIG'],
+  ['IT-IS', 'Isernia', 'IT-MOL'],
+  ['IT-KR', 'Crotone', 'IT-CAL'],
+  ['IT-LC', 'Lecco', 'IT-LOM'],
+  ['IT-LE', 'Lecce', 'IT-PUG'],
+  ['IT-LI', 'Livorno', 'IT-TOS'],
+  ['IT-LO', 'Lodi', 'IT-LOM'],
+  ['IT-LT', 'Latina', 'IT-LAZ'],
+  ['IT-LU', 'Lucca', 'IT-TOS'],
+  ['IT-MB', 'Monza', 'IT-LOM'],
+  ['IT-MC', 'Macerata', 'IT-MAR'],
+  ['IT-ME', 'Messina', 'IT-SIC'],
+  ['IT-MI', 'Milano', 'IT-LOM'],
+  ['IT-MN', 'Mantova', 'IT-LOM'],
+  ['IT-MO', 'Modena', 'IT-EMR'],
+  ['IT-MS', 'Massa', 'IT-TOS'],
+  ['IT-MT', 'Matera', 'IT-BAS'],
+  ['IT-NA', 'Napoli', 'IT-CAM'],
+  ['IT-NO', 'Novara', 'IT-PIE'],
+  ['IT-NU', 'Nuoro', 'IT-SAR'],
+  ['IT-OR', 'Oristano', 'IT-SAR'],
+  ['IT-PA', 'Palermo', 'IT-SIC'],
+  ['IT-PC', 'Piacenza', 'IT-EMR'],
+  ['IT-PD', 'Padova', 'IT-VEN'],
+  ['IT-PE', 'Pescara', 'IT-ABR'],
+  ['IT-PG', 'Perugia', 'IT-UMB'],
+  ['IT-PI', 'Pisa', 'IT-TOS'],
+  ['IT-PN', 'Pordenone', 'IT-FVG'],
+  ['IT-PO', 'Prato', 'IT-TOS'],
+  ['IT-PR', 'Parma', 'IT-EMR'],
+  ['IT-PT', 'Pistoia', 'IT-TOS'],
+  ['IT-PU', 'Pesaro', 'IT-MAR'],
+  ['IT-PV', 'Pavia', 'IT-LOM'],
+  ['IT-PZ', 'Potenza', 'IT-BAS'],
+  ['IT-RA', 'Ravenna', 'IT-EMR'],
+  ['IT-RC', 'Reggio Calabria', 'IT-CAL'],
+  ['IT-RE', 'Reggio Emilia', 'IT-EMR'],
+  ['IT-RG', 'Ragusa', 'IT-SIC'],
+  ['IT-RI', 'Rieti', 'IT-LAZ'],
+  ['IT-RM', 'Roma', 'IT-LAZ'],
+  ['IT-RN', 'Rimini', 'IT-EMR'],
+  ['IT-RO', 'Rovigo', 'IT-VEN'],
+  ['IT-SA', 'Salerno', 'IT-CAM'],
+  ['IT-SI', 'Siena', 'IT-TOS'],
+  ['IT-SO', 'Sondrio', 'IT-LOM'],
+  ['IT-SP', 'La Spezia', 'IT-LIG'],
+  ['IT-SR', 'Siracusa', 'IT-SIC'],
+  ['IT-SS', 'Sassari', 'IT-SAR'],
+  ['IT-SU', 'Carbonia', 'IT-SAR'],
+  ['IT-SV', 'Savona', 'IT-LIG'],
+  ['IT-TA', 'Taranto', 'IT-PUG'],
+  ['IT-TE', 'Teramo', 'IT-ABR'],
+  ['IT-TN', 'Trento', 'IT-TAA'],
+  ['IT-TO', 'Torino', 'IT-PIE'],
+  ['IT-TP', 'Trapani', 'IT-SIC'],
+  ['IT-TR', 'Terni', 'IT-UMB'],
+  ['IT-TS', 'Trieste', 'IT-FVG'],
+  ['IT-TV', 'Treviso', 'IT-VEN'],
+  ['IT-UD', 'Udine', 'IT-FVG'],
+  ['IT-VA', 'Varese', 'IT-LOM'],
+  ['IT-VB', 'Verbania', 'IT-PIE'],
+  ['IT-VC', 'Vercelli', 'IT-PIE'],
+  ['IT-VE', 'Venezia', 'IT-VEN'],
+  ['IT-VI', 'Vicenza', 'IT-VEN'],
+  ['IT-VR', 'Verona', 'IT-VEN'],
+  ['IT-VT', 'Viterbo', 'IT-LAZ'],
+  ['IT-VV', 'Vibo Valentia', 'IT-CAL'],
+];
+
 const ordina = (lista) => Object.freeze(lista.map(([codice, nome]) => Object.freeze({ codice, nome }))
   .sort((a, b) => a.nome.localeCompare(b.nome, 'it')));
 /** Regioni italiane, regioni europee, stati USA: [{ codice, nome }] in ordine alfabetico. */
@@ -895,6 +1017,10 @@ export const REGIONI_ITALIANE = ordina(B_IT);
 export const REGIONI_EUROPEE = ordina([...B_EU, ...B_IT]); // comprende anche le 20 regioni italiane
 export const STATI_USA = ordina(B_US);
 for (const [c, , ops] of [...B_IT, ...B_EU, ...B_US]) OPS.set(c, ops);
+/** Capoluoghi di provincia: [{ codice, nome, regione }] in ordine alfabetico (regione = codice IT-XXX del set regioni). */
+export const CAPOLUOGHI = Object.freeze(B_CP.map(([codice, nome, regione]) => Object.freeze({ codice, nome, regione }))
+  .sort((a, b) => a.nome.localeCompare(b.nome, 'it')));
+for (const [c, n] of B_CP) OPS.set(c, [['h', [AVORIO]], ['scudo', '#cfc6b2', 0.5, 0.42, 0.3], ['testo', '#3a3a3a', n.toUpperCase(), 0.5, 0.86, 0.11]]);
 
 /** Elenco degli stati in ordine alfabetico italiano: [{ codice, nome }] */
 export const STATI = Object.freeze(
@@ -912,7 +1038,7 @@ export function haBandiera(codice) { return OPS.has(String(codice).toUpperCase()
 /** Nome italiano dello stato, o null. */
 export function nomeStato(codice) {
   const c = String(codice).toUpperCase();
-  return [...STATI, ...NAZIONI_NON_RICONOSCIUTE, ...REGIONI_ITALIANE, ...REGIONI_EUROPEE, ...STATI_USA].find((s) => s.codice === c)?.nome ?? null;
+  return [...STATI, ...NAZIONI_NON_RICONOSCIUTE, ...REGIONI_ITALIANE, ...REGIONI_EUROPEE, ...STATI_USA, ...CAPOLUOGHI].find((s) => s.codice === c)?.nome ?? null;
 }
 
 // ---------------------------------------------------------------------------
@@ -926,10 +1052,17 @@ const ascoltatori = new Set();
 let usaVere = true;
 
 /** True se per il codice c'è il disegno vero (SVG) nella cartella bandiere/. */
-export function haBandieraVera(codice) { return Object.hasOwn(BANDIERE_VERE, String(codice).toUpperCase()); }
+export function haBandieraVera(codice) {
+  const c = String(codice).toUpperCase();
+  return Object.hasOwn(BANDIERE_VERE, c) || !!STEMMI?.celle && Object.hasOwn(STEMMI.celle, c);
+}
 
 /** Proporzioni larghezza/altezza della bandiera vera (o 1,5 per quelle stilizzate). */
-export function proporzioniBandiera(codice) { return BANDIERE_VERE[String(codice).toUpperCase()] ?? 1.5; }
+export function proporzioniBandiera(codice) {
+  const c = String(codice).toUpperCase();
+  return BANDIERE_VERE[c] ?? (OPS_CAPOLUOGO.has(c) ? 1 : 1.5);
+}
+const OPS_CAPOLUOGO = new Set(B_CP.map(([c]) => c));
 
 /** Accende o spegne le bandiere vere (spente: solo disegni stilizzati, più leggeri). */
 export function impostaBandiereVere(attive = true) { usaVere = !!attive; }
@@ -946,6 +1079,7 @@ export function caricaBandiera(codice) {
   const c = String(codice).toUpperCase();
   if (!usaVere || !haBandieraVera(c) || typeof Image === 'undefined') return Promise.resolve(false);
   let v = vere.get(c);
+  if (!v && OPS_CAPOLUOGO.has(c)) { v = caricaAtlante(); vere.set(c, v); return v.promessa.then((ok) => ok && !!STEMMI.celle[c]); }
   if (!v) {
     v = { img: new Image(), pronta: false };
     v.img.decoding = 'async';
@@ -963,6 +1097,47 @@ export function caricaBandiera(codice) {
     vere.set(c, v);
   }
   return v.promessa;
+}
+
+// un solo file per tutti gli stemmi dei capoluoghi (il sito ha un tetto al numero di file)
+let atlante = null;
+function caricaAtlante() {
+  if (atlante) return atlante;
+  atlante = { img: new Image(), pronta: false, atlante: true };
+  atlante.img.decoding = 'async';
+  atlante.promessa = new Promise((ok) => {
+    atlante.img.onload = () => {
+      (atlante.img.decode ? atlante.img.decode().catch(() => {}) : Promise.resolve()).then(() => {
+        atlante.pronta = true;
+        for (const c of Object.keys(STEMMI.celle)) for (const f of ascoltatori) { try { f(c); } catch (e) { console.error(e); } }
+        ok(true);
+      });
+    };
+    atlante.img.onerror = () => ok(false);
+  });
+  atlante.img.src = new URL(STEMMI.file, CARTELLA_VERE).href;
+  return atlante;
+}
+
+// stemma del capoluogo su fondo avorio, col nome sotto se c'è spazio
+function disegnaStemma(g, c, img, x, y, w, h) {
+  const cella = STEMMI.celle[c];
+  g.fillStyle = AVORIO; g.fillRect(x, y, w, h);
+  if (!cella) return;
+  const [i, cw, ch] = cella, L = STEMMI.lato, col = STEMMI.colonne;
+  const sx = (i % col) * L + (L - cw) / 2, sy = Math.floor(i / col) * L + (L - ch) / 2;
+  const conNome = h >= 90;
+  const maxH = h * (conNome ? 0.66 : 0.8), maxW = w * 0.8;
+  const k = Math.min(maxH / ch, maxW / cw);
+  const dw = cw * k, dh = ch * k, cy = y + h * (conNome ? 0.42 : 0.5);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(img, sx, sy, cw, ch, x + (w - dw) / 2, cy - dh / 2, dw, dh);
+  if (conNome) {
+    const nome = (CAPOLUOGHI.find((s) => s.codice === c)?.nome ?? '').toUpperCase();
+    g.fillStyle = '#3a3a3a'; g.font = `bold ${Math.round(h * 0.085)}px sans-serif`;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(nome, x + w / 2, y + h * 0.85, w * 0.62);
+  }
 }
 
 /** Carica più bandiere vere insieme (per esempio tutto un set prima di aprire un menu). */
@@ -984,7 +1159,8 @@ export function disegnaBandiera(g, codice, x, y, larghezza, altezza) {
   if (usaVere && !v) caricaBandiera(c);
   g.save();
   g.beginPath(); g.rect(x, y, larghezza, altezza); g.clip();
-  if (v?.pronta) {
+  if (v?.pronta && v.atlante) disegnaStemma(g, c, v.img, x, y, larghezza, altezza);
+  else if (v?.pronta) {
     g.imageSmoothingQuality = 'high';
     g.drawImage(v.img, x, y, larghezza, altezza);
   } else esegui(g, ops, x, y, larghezza, altezza);
@@ -1006,7 +1182,9 @@ export function bandieraCanvas(codice, larghezza = 96) {
 
 /** Colore principale della bandiera (primo colore disegnato), utile per la gonna del tappo. */
 export function coloreBandiera(codice) {
-  const ops = OPS.get(String(codice).toUpperCase());
+  const cc = String(codice).toUpperCase();
+  if (OPS_CAPOLUOGO.has(cc)) return STEMMI?.celle?.[cc]?.[3] ?? '#1f4e9c';
+  const ops = OPS.get(cc);
   if (!ops) return null;
   const [tipo, c] = ops[0];
   return (tipo === 'h' || tipo === 'v') ? c[0] : (tipo === 'uj' ? '#012169' : c);

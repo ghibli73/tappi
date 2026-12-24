@@ -175,7 +175,7 @@ function scegliArena() {
     const testo = `${c.fase || ''} ${c.titolo || ''}`;
     const finale = /finale/i.test(testo) && !/semifinal|quarti|ottavi|sedicesimi|3°|terzo|fase finale/i.test(testo);
     if (finale && arenaValida('stadio')) id = 'stadio';
-    else if ((c.giocatori || []).every((g) => g.set === 'regioniItaliane') && arenaValida('piazza')) id = 'piazza';
+    else if ((c.giocatori || []).every((g) => (g.set === 'regioniItaliane' || g.set === 'capoluoghi')) && arenaValida('piazza')) id = 'piazza';
   }
   if (!arenaValida(id)) id = arenaValida(sceltaArena) && libero('arena', sceltaArena) ? sceltaArena : arenaACaso();
   if (id !== amb.arena) Promise.resolve(amb.impostaArena(id)).catch((e) => console.error(e));

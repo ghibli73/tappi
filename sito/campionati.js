@@ -124,6 +124,23 @@ const CONFIG_SET = {
       coppa: { nome: 'Coppa a eliminazione diretta', titolo: 'Coppa delle regioni europee', descrizione: 'Tabellone secco: chi perde è fuori.', squadre: 32 },
     },
   },
+  capoluoghi: {
+    nome: 'Capoluoghi di provincia', squadra: 'città', areaNome: 'Area', tuttoNome: 'Tutta Italia',
+    aree: [
+      ...[['nord', 'Nord', 'IT-PIE IT-VDA IT-LOM IT-TAA IT-VEN IT-FVG IT-LIG IT-EMR'], ['centro', 'Centro', 'IT-TOS IT-UMB IT-MAR IT-LAZ'],
+        ['sud', 'Sud', 'IT-ABR IT-MOL IT-CAM IT-PUG IT-BAS IT-CAL'], ['isole', 'Isole', 'IT-SIC IT-SAR']].map(([id, nome, reg]) => (
+        { id, nome, titolo: `Campionato delle città del ${nome === 'Isole' ? 'le isole' : nome}`.replace('del le', 'delle'), in: (c, v) => reg.split(' ').includes(v.regione) })),
+      // campionati regionali, dove i capoluoghi bastano per un girone
+      ...[['IT-LOM', 'Lombardia'], ['IT-TOS', 'Toscana'], ['IT-SIC', 'Sicilia'], ['IT-EMR', 'Emilia-Romagna'], ['IT-PIE', 'Piemonte'], ['IT-PUG', 'Puglia'], ['IT-VEN', 'Veneto']]
+        .map(([r, nome]) => ({ id: r.toLowerCase(), nome, titolo: `Campionato regionale ${nome}`, in: (c, v) => v.regione === r })),
+    ],
+    formati: {
+      campionato: { nome: 'Campionato delle città', titolo: 'Campionato delle città', descrizione: 'Girone all\'italiana fra capoluoghi a sorte, di tutta Italia o di un\'area.' },
+      mondiale: { nome: 'Torneo dei Cento Campanili', titolo: 'Torneo dei Cento Campanili', descrizione: 'Tutti i 109 capoluoghi: qualificazioni in gironi da 10 (passano le prime 4), poi gironi da 5 con ripescaggio, poi eliminazione diretta.' },
+      continentale: { nome: 'Campionato di area o regionale', descrizione: 'Nord, Centro, Sud, Isole, oppure le città di una regione grande: gironi e poi eliminazione diretta.' },
+      coppa: { nome: 'Coppa a eliminazione diretta', titolo: 'Coppa dei campanili', descrizione: 'Tabellone secco: chi perde è fuori.', squadre: 32 },
+    },
+  },
   statiUsa: {
     nome: 'Stati USA', squadra: 'stato', areaNome: 'Regione', tuttoNome: 'Tutti gli USA',
     aree: Object.entries({ nordest: 'Nordest', midwest: 'Midwest', sud: 'Sud', ovest: 'Ovest' }).map(([id, nome]) => (
@@ -143,16 +160,16 @@ const CONFIG_SET = {
  */
 export function registraSetTornei(id, voci, extra = {}) {
   const cfg = { ...(CONFIG_SET[id] ?? { nome: id, squadra: 'squadra', tuttoNome: 'Tutte', formati: { campionato: { nome: 'Campionato', descrizione: 'Girone all\'italiana.' }, coppa: { nome: 'Coppa', descrizione: 'Eliminazione diretta.' } } }), ...extra };
-  const codici = [];
+  const codici = [], voceDi = new Map();
   for (const v of voci || []) {
     const c = String(v.codice ?? v.id); if (!c) continue;
-    NOME_STATO.set(c, v.nome ?? c); codici.push(c);
+    NOME_STATO.set(c, v.nome ?? c); codici.push(c); voceDi.set(c, v);
   }
   for (const c of codici) if (!SET_DI.has(c)) SET_DI.set(c, id); // una squadra resta del primo set che la registra (IT-SIC: regioni italiane)
   // ospiti: squadre di altri set che giocano anche in questi tornei (es. regioni che giocano il Mondiale dei Popoli)
   for (const c of cfg.ospiti || []) if (!codici.includes(c)) codici.push(c);
   const aree = (cfg.aree || []).map((a) => ({ id: a.id, nome: a.nome, titolo: a.titolo ?? `Campionato ${a.nome}`,
-    codici: a.codici ?? codici.filter(a.in) }));
+    codici: a.codici ?? codici.filter((c) => a.in(c, voceDi.get(c) ?? {})) }));
   for (const a of aree) for (const c of a.codici) if (SET_DI.get(c) === id) AREA_DI.set(c, a.id);
   SETS.set(id, { id, nome: cfg.nome, squadra: cfg.squadra, areaNome: cfg.areaNome ?? 'Area', tuttoNome: cfg.tuttoNome ?? 'Tutte', aree, formati: cfg.formati, codici });
   return SETS.get(id);

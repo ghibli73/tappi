@@ -444,3 +444,30 @@ US-WA	Washington	Public domain — https://commons.wikimedia.org/wiki/File:Flag_
 US-WV	West Virginia	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_West_Virginia.svg
 US-WI	Wisconsin	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Wisconsin.svg
 US-WY	Wyoming	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_Wyoming.svg
+
+Stemmi dei capoluoghi di provincia (file capoluoghi.webp, da Wikimedia Commons):
+
+IT-AN	Stemma di Ancona	CC BY-SA 4.0 — autore: Ddurbmonnejg — https://commons.wikimedia.org/wiki/File:Ancona-Stemma.svg
+IT-AP	Stemma di Ascoli Piceno	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Ascoli_Piceno-Stemma.svg
+IT-AQ	Stemma di L'Aquila	CC BY-SA 4.0 — autore: Francesco Belletta — https://commons.wikimedia.org/wiki/File:L%27Aquila-Stemma.svg
+IT-AV	Stemma di Avellino	CC BY-SA 4.0 — autore: Ketipmaig — https://commons.wikimedia.org/wiki/File:Avellino-Stemma.svg
+IT-BA	Stemma di Bari	CC BY-SA 3.0 — autore: F l a n k e r, Fale — https://commons.wikimedia.org/wiki/File:Bari-Stemma.svg
+IT-BI	Stemma di Biella	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Biella-Stemma.svg
+IT-BR	Stemma di Brindisi	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Brindisi-Stemma.svg
+IT-BS	Stemma di Brescia	CC BY 4.0 — autore:  — https://commons.wikimedia.org/wiki/File:Brescia-Stemma.svg
+IT-CE	Stemma di Caserta	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Caserta-Stemma.svg
+IT-CN	Stemma di Cuneo	CC BY-SA 4.0 — autore:  — https://commons.wikimedia.org/wiki/File:Cuneo-Stemma.svg
+IT-CR	Stemma di Cremona	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Cremona-Stemma.svg
+IT-FM	Stemma di Fermo	CC BY-SA 4.0 — autore: ashoppio — https://commons.wikimedia.org/wiki/File:Fermo-Stemma.svg
+IT-FR	Stemma di Frosinone	CC BY-SA 4.0 — autore: ashoppio — https://commons.wikimedia.org/wiki/File:Frosinone-Stemma.svg
+IT-GO	Stemma di Gorizia	CC0 — https://commons.wikimedia.org/wiki/File:Gorizia-Stemma.svg
+IT-IM	Stemma di Imperia	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Imperia-Stemma.svg
+IT-KR	Stemma di Crotone	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Crotone-Stemma.svg
+IT-LC	Stemma di Lecco	CC BY-SA 4.0 — autore: ashoppio — https://commons.wikimedia.org/wiki/File:Lecco-Stemma.svg
+IT-LO	Stemma di Lodi	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Lodi-Stemma.svg
+IT-MI	Stemma di Milano	CC BY-SA 3.0 — autore: F l a n k e r, FaleCrown and ornaments by F l a n k e r — https://commons.wikimedia.org/wiki/File:CoA_Citt%C3%A0_di_Milano.svg
+IT-PA	Stemma di Palermo	CC0 — https://commons.wikimedia.org/wiki/File:Palermo-Stemma.svg
+IT-SP	Stemma di La Spezia	CC BY-SA 4.0 — autore: Ashoppio — https://commons.wikimedia.org/wiki/File:La_Spezia-Stemma.svg
+IT-SR	Stemma di Siracusa	CC BY-SA 4.0 — autore:  — https://commons.wikimedia.org/wiki/File:Siracusa-Stemma.svg
+IT-SS	Stemma di Sassari	CC BY-SA 4.0 — autore: Ddurbmonnejg — https://commons.wikimedia.org/wiki/File:Sassari-Stemma.svg
+IT-VC	Stemma di Vercelli	CC0 — https://commons.wikimedia.org/wiki/File:Vercelli-Stemma.svg

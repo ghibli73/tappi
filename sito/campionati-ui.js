@@ -25,7 +25,7 @@ let disegna = null;
 // icona del tappo con effetto 3D (tappi-bandiere.js); se manca, la bandiera piatta
 let icona = null;
 // i set di squadre oltre agli stati: nomi presi da tappi-bandiere.js
-const ICONA_SET = { stati: 'IT', nonRiconosciuti: 'XK', regioniItaliane: 'IT-SIC', regioniEuropee: 'GB-SCT', statiUsa: 'US-TX' };
+const ICONA_SET = { stati: 'IT', nonRiconosciuti: 'XK', regioniItaliane: 'IT-SIC', regioniEuropee: 'GB-SCT', statiUsa: 'US-TX', capoluoghi: 'IT-MI' };
 // bandiere vere caricate a richiesta: quando una è pronta, butto la mia icona in cache e ridisegno
 const ridisegni = new Set();
 let caricaBandiere = null, attesaRidisegno = null;
@@ -38,7 +38,7 @@ const pronte = import('./tappi-bandiere.js').then((m) => {
   disegna = m.bandieraCanvas; icona = m.iconaTappoURL ?? null;
   caricaBandiere = m.caricaBandiere ?? null;
   m.suBandieraPronta?.(bandieraPronta);
-  for (const [id, lista] of [['nonRiconosciuti', m.NAZIONI_NON_RICONOSCIUTE], ['regioniItaliane', m.REGIONI_ITALIANE], ['regioniEuropee', m.REGIONI_EUROPEE], ['statiUsa', m.STATI_USA]])
+  for (const [id, lista] of [['nonRiconosciuti', m.NAZIONI_NON_RICONOSCIUTE], ['regioniItaliane', m.REGIONI_ITALIANE], ['regioniEuropee', m.REGIONI_EUROPEE], ['statiUsa', m.STATI_USA], ['capoluoghi', m.CAPOLUOGHI]])
     if (lista?.length) registraSetTornei(id, lista);
 }).catch(() => {});
 const emoji = (c) => (/^[A-Z]{2}$/.test(c) ? String.fromCodePoint(...[...c].map((x) => 0x1f1a5 + x.charCodeAt(0))) : '🏳');

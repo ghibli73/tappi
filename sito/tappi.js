@@ -4,9 +4,9 @@
 // Interfaccia pubblica descritta in docs/tappi.md.
 
 import * as THREE from 'three';
-import { STATI, NAZIONI_NON_RICONOSCIUTE, REGIONI_ITALIANE, REGIONI_EUROPEE, STATI_USA, haBandiera, nomeStato, disegnaBandiera, coloreBandiera, bandieraCanvas, iconaTappo, iconaTappoURL, disegnaIconaTappo, haBandieraVera, proporzioniBandiera, impostaBandiereVere, bandiereVereAttive, bandieraVeraPronta, caricaBandiera, caricaBandiere, suBandieraPronta } from './tappi-bandiere.js';
+import { STATI, NAZIONI_NON_RICONOSCIUTE, REGIONI_ITALIANE, REGIONI_EUROPEE, STATI_USA, CAPOLUOGHI, haBandiera, nomeStato, disegnaBandiera, coloreBandiera, bandieraCanvas, iconaTappo, iconaTappoURL, disegnaIconaTappo, haBandieraVera, proporzioniBandiera, impostaBandiereVere, bandiereVereAttive, bandieraVeraPronta, caricaBandiera, caricaBandiere, suBandieraPronta } from './tappi-bandiere.js';
 
-export { STATI, NAZIONI_NON_RICONOSCIUTE, REGIONI_ITALIANE, REGIONI_EUROPEE, STATI_USA, haBandiera, nomeStato, disegnaBandiera, bandieraCanvas, iconaTappo, iconaTappoURL, disegnaIconaTappo, haBandieraVera, proporzioniBandiera, impostaBandiereVere, bandiereVereAttive, bandieraVeraPronta, caricaBandiera, caricaBandiere, suBandieraPronta };
+export { STATI, NAZIONI_NON_RICONOSCIUTE, REGIONI_ITALIANE, REGIONI_EUROPEE, STATI_USA, CAPOLUOGHI, haBandiera, nomeStato, disegnaBandiera, bandieraCanvas, iconaTappo, iconaTappoURL, disegnaIconaTappo, haBandieraVera, proporzioniBandiera, impostaBandiereVere, bandiereVereAttive, bandieraVeraPronta, caricaBandiera, caricaBandiere, suBandieraPronta };
 
 // ---------------------------------------------------------------------------
 // Dimensioni reali di un tappo corona standard (26 mm, 21 denti)
@@ -333,6 +333,7 @@ const SET_BANDIERE = [
   ['regioniItaliane', 'Regioni italiane', REGIONI_ITALIANE],
   ['regioniEuropee', 'Regioni europee', REGIONI_EUROPEE],
   ['statiUsa', 'Stati USA', STATI_USA],
+  ['capoluoghi', 'Capoluoghi di provincia', CAPOLUOGHI],
 ];
 for (const [id, nome, lista] of SET_BANDIERE) {
   registraSet({
