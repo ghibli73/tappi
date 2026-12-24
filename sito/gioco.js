@@ -1633,7 +1633,6 @@ $('apriImpostazioni').onclick = () => {
   $('campoGrafica').hidden = typeof amb.impostaQualita !== 'function';
   $('campoVibra').hidden = !V.disponibile();
   $('vibra').value = V.vibrazioneAttiva() ? 'si' : 'no';
-  $('energia').value = ['auto', 'si', 'no'].includes(sceltaEnergia) ? sceltaEnergia : 'auto';
   $('impostazioni').hidden = false;
 };
 $('grafica').onchange = async (e) => {
@@ -1642,7 +1641,6 @@ $('grafica').onchange = async (e) => {
   try { const q = await amb.impostaQualita?.(sceltaGrafica); $('graficaInfo').textContent = sceltaGrafica === 'auto' && q ? `Ora in uso: ${{ bassa: 'leggera', media: 'normale', alta: 'alta' }[q] || q}` : ''; }
   catch (err) { console.error(err); $('graficaInfo').textContent = ''; }
 };
-$('energia').onchange = (e) => { sceltaEnergia = e.target.value; try { localStorage.setItem(CHIAVE_ENERGIA, sceltaEnergia); } catch {} applicaEnergia(); };
 $('vibra').onchange = (e) => V.attivaVibrazione(e.target.value === 'si');
 $('apriSalvataggi').onclick = async () => { const SV = await import('./gioco-salvataggi.js'); SV.apriPannello({ avviso }); };
 
@@ -1759,24 +1757,18 @@ renderer.domElement.addEventListener('pointercancel', fineTocco);
 // ---------------------------------------------------------------- ciclo
 const orologio = new THREE.Clock();
 const v = new THREE.Vector3();
-// Risparmio di batteria: si disegna a 60 fotogrammi al secondo solo quando qualcosa si muove (tiro in volo, moviola,
-// dito sullo schermo, intro, podio, camera in viaggio: amb.fpsConsigliati), meno nei momenti fermi, a 4 dietro il menu
-// (che copre tutto) e mai con l'app in secondo piano. La scelta Auto / Sì / No va all'ambiente (amb.risparmio):
-// con il risparmio acceso l'ambiente abbassa anche risoluzione ed effetti, e qui il massimo diventa 30.
-const CHIAVE_ENERGIA = 'tappi-energia';
-let sceltaEnergia = (() => { try { return localStorage.getItem(CHIAVE_ENERGIA) || 'auto'; } catch { return 'auto'; } })();
-const applicaEnergia = () => { try { if ('risparmio' in amb || amb.impostaRisparmio) { const v = sceltaEnergia === 'si' ? true : sceltaEnergia === 'no' ? false : 'auto'; if (amb.impostaRisparmio) amb.impostaRisparmio(v); else amb.risparmio = v; } } catch (e) { console.error(e); } };
-applicaEnergia();
-const inRisparmio = () => (typeof amb.risparmioAttivo === 'boolean' ? amb.risparmioAttivo : sceltaEnergia === 'si');
+// Risparmio di batteria SENZA calo di qualità (la persona non vuole grafica peggiore mentre gioca): si ridisegna
+// a 60 fotogrammi al secondo quando qualcosa si muove (tiro in volo, moviola, dito sullo schermo, intro, podio, pubblico
+// o camera in movimento: amb.fpsConsigliati), meno solo quando la scena è davvero ferma, a 4 dietro il menu che copre
+// tutto, e mai con l'app in secondo piano. Risoluzione ed effetti restano sempre quelli scelti in "Grafica".
+try { if ('risparmio' in amb) amb.risparmio = false; } catch {}
 let ultimoInput = performance.now();
 addEventListener('pointerdown', () => { ultimoInput = performance.now(); }, true);
 addEventListener('pointermove', () => { ultimoInput = performance.now(); }, { capture: true, passive: true });
 function fpsVoluti() {
   if (!$('menu').hidden && P.fase === 'menu') return performance.now() - ultimoInput < 1500 ? 30 : 4; // il menu copre la scena
-  const max = inRisparmio() ? 30 : 60;
-  if (P.fase === 'volo' || P.fase === 'moviola' || tocco.id !== null || disegnoReel || P.fase === 'menu') return max; // menu nascosto = intro, podio, campionati
-  const fermo = sceltaEnergia === 'no' ? 60 : inRisparmio() ? 20 : 30;
-  return Math.min(max, Math.max(fermo, Number(amb.fpsConsigliati) || 0));
+  if (P.fase === 'volo' || P.fase === 'moviola' || tocco.id !== null || disegnoReel || P.fase === 'menu') return 60; // menu nascosto = intro, podio, campionati
+  return Math.min(60, Math.max(30, Number(amb.fpsConsigliati) || 0));
 }
 let ultimoFotogramma = 0, ciclandoInPausa = false;
 document.addEventListener('visibilitychange', () => {

@@ -1097,7 +1097,7 @@ export function creaTabellone({ larghezza = 4.6, altezza = 2.0 } = {}) {
       }
       // classifica: ridisegno solo quando serve, a ~8 fps per il cursore lampeggiante e la scritta in attesa
       api._t = (api._t ?? 0) + dt;
-      if (sporco || rulla || api._t > (risparmio ? 0.25 : 0.12)) { api._t = 0; sporco = false; rulla = false; ridisegna(); }
+      if (sporco || rulla || api._t > 0.12) { api._t = 0; sporco = false; rulla = false; ridisegna(); }
     },
   };
   ridisegna();

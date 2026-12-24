@@ -453,6 +453,8 @@ IT-AQ	Stemma di L'Aquila	CC BY-SA 4.0 — autore: Francesco Belletta — https:/
 IT-AV	Stemma di Avellino	CC BY-SA 4.0 — autore: Ketipmaig — https://commons.wikimedia.org/wiki/File:Avellino-Stemma.svg
 IT-BA	Stemma di Bari	CC BY-SA 3.0 — autore: F l a n k e r, Fale — https://commons.wikimedia.org/wiki/File:Bari-Stemma.svg
 IT-BI	Stemma di Biella	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Biella-Stemma.svg
+IT-BL	Stemma di Belluno	CC BY-SA 4.0 — autore:  — https://commons.wikimedia.org/wiki/File:Belluno-Stemma.svg
+IT-BO	Stemma di Bologna	CC0 — https://commons.wikimedia.org/wiki/File:Bologna-Stemma.svg
 IT-BR	Stemma di Brindisi	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Brindisi-Stemma.svg
 IT-BS	Stemma di Brescia	CC BY 4.0 — autore:  — https://commons.wikimedia.org/wiki/File:Brescia-Stemma.svg
 IT-CE	Stemma di Caserta	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Caserta-Stemma.svg

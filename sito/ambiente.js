@@ -533,7 +533,7 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
   if (!arena) ambienteDeco.add(pavimento);
 
   // arena: cielo, spiaggia, spalti con pubblico, tabellone luminoso
-  let risparmioVoluto = 'auto', risparmioAttivo = false, batteria = null, tOmbre = 0;
+  let risparmioVoluto = 'auto', risparmioAttivo = false;
   let ar = arena ? creaArena(radice, PISTA, { renderer, yPavimento: yTavolo - 0.83, qualita, tema: temaId }) : null;
   const tabelloneUnico = ar?.tabellone ?? null;
   /**
@@ -550,7 +550,7 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
       ar.distruggi();
       temaId = id;
       const T = TEMI[id];
-      ar = creaArena(radice, PISTA, { renderer, yPavimento: yTavolo - 0.83, qualita, tema: id, tabellone: tabelloneUnico }); if (risparmioAttivo) ar.pubblico?.impostaPasso?.(0.05);
+      ar = creaArena(radice, PISTA, { renderer, yPavimento: yTavolo - 0.83, qualita, tema: id, tabellone: tabelloneUnico });
       scene.background = new THREE.Color(T.sfondo);
       scene.fog = new THREE.Fog(T.sfondo, ...T.nebbia);
       emisfera.color.set(T.emisfera[0]); emisfera.groundColor.set(T.emisfera[1]);
@@ -1658,10 +1658,10 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
     return applicaLivello(q === 'auto' ? stimaQualita(renderer) : q);
   }
   function applicaLivello(nuova) {
-    if (nuova === qualita) { applicaPixelRatio(renderer, qualita, risparmioAttivo); return Promise.resolve(qualita); }
+    if (nuova === qualita) { applicaPixelRatio(renderer, qualita); return Promise.resolve(qualita); }
     return new Promise((risolvi) => requestAnimationFrame(() => {
       qualita = nuova;
-      applicaPixelRatio(renderer, qualita, risparmioAttivo);
+      applicaPixelRatio(renderer, qualita);
       if (renderer) renderer.shadowMap.type = qualita === 'bassa' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
       sole.shadow.mapSize.setScalar(DIM_OMBRA[qualita]);
       sole.shadow.map?.dispose(); sole.shadow.map = null;
@@ -1671,7 +1671,7 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
       if (ar) {
         prem?.togli();
         ar.distruggi();
-        ar = creaArena(radice, PISTA, { renderer, yPavimento: yTavolo - 0.83, qualita, tema: temaId, tabellone: tabelloneUnico }); if (risparmioAttivo) ar.pubblico?.impostaPasso?.(0.05);
+        ar = creaArena(radice, PISTA, { renderer, yPavimento: yTavolo - 0.83, qualita, tema: temaId, tabellone: tabelloneUnico });
         if (!hdriRT && ar.ambienteMappa) scene.environment = ar.ambienteMappa;
       }
       risolvi(qualita);
@@ -1694,38 +1694,32 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
     }
   }
   /** Disegna il fotogramma con gli effetti (usalo al posto di renderer.render(scene, camera)). */
-  // --- risparmio energetico -------------------------------------------------------------
-  // true / false / 'auto' (acceso quando il telefono non è in carica o la batteria è sotto il 30%).
-  // Acceso: densità di pixel al massimo 1,35, niente bloom/SMAA, ombre ricalcolate solo quando qualcosa si muove
-  // (altrimenti 2 volte al secondo), pubblico a 20 fotogrammi al secondo, tabellone fermo ridisegnato a 4 fps.
-  function calcolaRisparmio() {
-    const prima = risparmioAttivo;
-    risparmioAttivo = risparmioVoluto === 'auto' ? !!(batteria && (!batteria.charging || batteria.level < 0.3)) : !!risparmioVoluto;
-    if (prima === risparmioAttivo) return;
-    applicaPixelRatio(renderer, qualita, risparmioAttivo);
-    if (renderer) { renderer.shadowMap.autoUpdate = !risparmioAttivo; renderer.shadowMap.needsUpdate = true; }
-    ar?.pubblico?.impostaPasso?.(risparmioAttivo || qualita === 'bassa' ? 0.05 : 0);
-    ar?.tabellone?.impostaRisparmio?.(risparmioAttivo);
-    try { suRisparmio?.(risparmioAttivo); } catch (e) { console.warn(e); }
+  // --- ottimizzazioni invisibili (la persona non vuole cali di qualità durante il gioco) ----------------
+  // Ombre: la mappa delle ombre (fino a 4096²) si ricalcola solo se un oggetto che fa ombra si è mosso o
+  // ruotato (somma di controllo delle matrici), altrimenti si riusa quella del fotogramma prima: identica.
+  // amb.risparmio resta per compatibilità ma non taglia più niente di visibile.
+  let suRisparmio = null, casters = [], tCasters = 9, firmaOmbre = NaN;
+  function firmaCasters() {
+    let f = 0;
+    for (const o of casters) { if (!o.visible) { f += 7.77; continue; } const e = o.matrixWorld.elements; for (let k = 0; k < 16; k++) f += e[k] * (k + 1); }
+    return f;
   }
-  let suRisparmio = null;
-  try {
-    navigator.getBattery?.().then((b) => {
-      batteria = b; calcolaRisparmio();
-      b.addEventListener?.('chargingchange', calcolaRisparmio); b.addEventListener?.('levelchange', calcolaRisparmio);
-    }).catch(() => {});
-  } catch {}
-  /** Qualcosa si muove (o sta per muoversi) e serve la piena fluidità? Usalo per scegliere 60 o 30 fps. */
   function inMovimento() {
     return !!(introAtt || presAtt || prem?.attiva || cam.modalita === 'segui' || cam.modalita === 'moviola' || cam.modalita === 'intro'
       || ar?.tabellone?.inAnimazione || cam.pos.distanceToSquared(cam.posObiettivo) > 1e-6);
   }
   function render(dt = 1 / 60) {
-    if (risparmioAttivo && renderer) {
-      tOmbre += dt;
-      if (inMovimento() || tOmbre > 0.5) { renderer.shadowMap.needsUpdate = true; tOmbre = 0; }
-      if (camera) renderer.render(scene, camera); // senza effetti
-      return;
+    if (renderer && renderer.shadowMap.enabled) {
+      tCasters += dt;
+      if (tCasters > 1) { // l'elenco si aggiorna ogni secondo (tappi nuovi, bottiglie, arena cambiata)
+        tCasters = 0; casters = [];
+        scene.traverse((o) => { if (o.isMesh && o.castShadow) casters.push(o); });
+        firmaOmbre = NaN;
+      }
+      scene.updateMatrixWorld();
+      const f = firmaCasters() + casters.length;
+      renderer.shadowMap.autoUpdate = false;
+      if (f !== firmaOmbre || prem?.attiva || introAtt) { renderer.shadowMap.needsUpdate = true; firmaOmbre = f; }
     }
     if (effetti) effetti.render();
     else if (renderer && camera) renderer.render(scene, camera);
@@ -1778,13 +1772,13 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
     distanzaDalMuro, formattaDistanza, mostraMisura, segnaPosizione, pulisciSegni,
     puntoSuPista, dentroPista,
     render, ombraSotto, festeggia, intro, premiazione, presentazione,
-    /** Risparmio energetico: true, false o 'auto' (predefinito: acceso se il telefono non è in carica o è sotto il 30%). */
+    /** Compatibilità: le ottimizzazioni sono sempre attive e invisibili; non si taglia più la qualità. */
     get risparmio() { return risparmioVoluto; },
-    set risparmio(v) { risparmioVoluto = v === 'auto' ? 'auto' : !!v; calcolaRisparmio(); },
-    get risparmioAttivo() { return risparmioAttivo; },
+    set risparmio(v) { risparmioVoluto = v === 'auto' ? 'auto' : !!v; },
+    get risparmioAttivo() { return false; },
     set suRisparmio(fn) { suRisparmio = fn; },
-    /** fps consigliati per il ciclo: 60 quando qualcosa si muove, 30 da fermi (20 da fermi in risparmio). */
-    get fpsConsigliati() { return inMovimento() ? 60 : risparmioAttivo ? 20 : 30; },
+    /** 60 durante il gioco: la qualità non cala mai. (Il gioco può fermare il ciclo quando l'app è in secondo piano.) */
+    get fpsConsigliati() { return 60; },
     get inMovimento() { return inMovimento(); },
     /** Bottiglie-ostacolo: imposta([{ id, x, z }]) (max 3), togli(), colpita(id, intensita 0..1, {x,z} del tappo). */
     ostacoli: {
