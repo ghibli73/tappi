@@ -182,9 +182,10 @@ const LIVELLI = ['bassa', 'media', 'alta'];
 const DIM_OMBRA = { bassa: 1024, media: 2048, alta: 4096 };
 const PR_MAX = { bassa: 1, media: 2, alta: 2.75 };
 
-function applicaPixelRatio(renderer, q) {
+const PR_RISPARMIO = 1.35; // in risparmio energetico: sotto questa densità la differenza a occhio è piccola, i pixel da colorare quasi la metà
+function applicaPixelRatio(renderer, q, risparmio = false) {
   if (!renderer || typeof devicePixelRatio === 'undefined') return;
-  const pr = Math.min(devicePixelRatio || 1, PR_MAX[q] ?? 2);
+  const pr = Math.min(devicePixelRatio || 1, PR_MAX[q] ?? 2, risparmio ? PR_RISPARMIO : Infinity);
   if (renderer.getPixelRatio() !== pr) {
     renderer.setPixelRatio(pr);
     const c = renderer.domElement;
@@ -532,6 +533,7 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
   if (!arena) ambienteDeco.add(pavimento);
 
   // arena: cielo, spiaggia, spalti con pubblico, tabellone luminoso
+  let risparmioVoluto = 'auto', risparmioAttivo = false, batteria = null, tOmbre = 0;
   let ar = arena ? creaArena(radice, PISTA, { renderer, yPavimento: yTavolo - 0.83, qualita, tema: temaId }) : null;
   const tabelloneUnico = ar?.tabellone ?? null;
   /**
@@ -548,7 +550,7 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
       ar.distruggi();
       temaId = id;
       const T = TEMI[id];
-      ar = creaArena(radice, PISTA, { renderer, yPavimento: yTavolo - 0.83, qualita, tema: id, tabellone: tabelloneUnico });
+      ar = creaArena(radice, PISTA, { renderer, yPavimento: yTavolo - 0.83, qualita, tema: id, tabellone: tabelloneUnico }); if (risparmioAttivo) ar.pubblico?.impostaPasso?.(0.05);
       scene.background = new THREE.Color(T.sfondo);
       scene.fog = new THREE.Fog(T.sfondo, ...T.nebbia);
       emisfera.color.set(T.emisfera[0]); emisfera.groundColor.set(T.emisfera[1]);
@@ -1656,10 +1658,10 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
     return applicaLivello(q === 'auto' ? stimaQualita(renderer) : q);
   }
   function applicaLivello(nuova) {
-    if (nuova === qualita) { applicaPixelRatio(renderer, qualita); return Promise.resolve(qualita); }
+    if (nuova === qualita) { applicaPixelRatio(renderer, qualita, risparmioAttivo); return Promise.resolve(qualita); }
     return new Promise((risolvi) => requestAnimationFrame(() => {
       qualita = nuova;
-      applicaPixelRatio(renderer, qualita);
+      applicaPixelRatio(renderer, qualita, risparmioAttivo);
       if (renderer) renderer.shadowMap.type = qualita === 'bassa' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
       sole.shadow.mapSize.setScalar(DIM_OMBRA[qualita]);
       sole.shadow.map?.dispose(); sole.shadow.map = null;
@@ -1669,7 +1671,7 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
       if (ar) {
         prem?.togli();
         ar.distruggi();
-        ar = creaArena(radice, PISTA, { renderer, yPavimento: yTavolo - 0.83, qualita, tema: temaId, tabellone: tabelloneUnico });
+        ar = creaArena(radice, PISTA, { renderer, yPavimento: yTavolo - 0.83, qualita, tema: temaId, tabellone: tabelloneUnico }); if (risparmioAttivo) ar.pubblico?.impostaPasso?.(0.05);
         if (!hdriRT && ar.ambienteMappa) scene.environment = ar.ambienteMappa;
       }
       risolvi(qualita);
@@ -1692,7 +1694,39 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
     }
   }
   /** Disegna il fotogramma con gli effetti (usalo al posto di renderer.render(scene, camera)). */
-  function render() {
+  // --- risparmio energetico -------------------------------------------------------------
+  // true / false / 'auto' (acceso quando il telefono non è in carica o la batteria è sotto il 30%).
+  // Acceso: densità di pixel al massimo 1,35, niente bloom/SMAA, ombre ricalcolate solo quando qualcosa si muove
+  // (altrimenti 2 volte al secondo), pubblico a 20 fotogrammi al secondo, tabellone fermo ridisegnato a 4 fps.
+  function calcolaRisparmio() {
+    const prima = risparmioAttivo;
+    risparmioAttivo = risparmioVoluto === 'auto' ? !!(batteria && (!batteria.charging || batteria.level < 0.3)) : !!risparmioVoluto;
+    if (prima === risparmioAttivo) return;
+    applicaPixelRatio(renderer, qualita, risparmioAttivo);
+    if (renderer) { renderer.shadowMap.autoUpdate = !risparmioAttivo; renderer.shadowMap.needsUpdate = true; }
+    ar?.pubblico?.impostaPasso?.(risparmioAttivo || qualita === 'bassa' ? 0.05 : 0);
+    ar?.tabellone?.impostaRisparmio?.(risparmioAttivo);
+    try { suRisparmio?.(risparmioAttivo); } catch (e) { console.warn(e); }
+  }
+  let suRisparmio = null;
+  try {
+    navigator.getBattery?.().then((b) => {
+      batteria = b; calcolaRisparmio();
+      b.addEventListener?.('chargingchange', calcolaRisparmio); b.addEventListener?.('levelchange', calcolaRisparmio);
+    }).catch(() => {});
+  } catch {}
+  /** Qualcosa si muove (o sta per muoversi) e serve la piena fluidità? Usalo per scegliere 60 o 30 fps. */
+  function inMovimento() {
+    return !!(introAtt || presAtt || prem?.attiva || cam.modalita === 'segui' || cam.modalita === 'moviola' || cam.modalita === 'intro'
+      || ar?.tabellone?.inAnimazione || cam.pos.distanceToSquared(cam.posObiettivo) > 1e-6);
+  }
+  function render(dt = 1 / 60) {
+    if (risparmioAttivo && renderer) {
+      tOmbre += dt;
+      if (inMovimento() || tOmbre > 0.5) { renderer.shadowMap.needsUpdate = true; tOmbre = 0; }
+      if (camera) renderer.render(scene, camera); // senza effetti
+      return;
+    }
     if (effetti) effetti.render();
     else if (renderer && camera) renderer.render(scene, camera);
   }
@@ -1744,6 +1778,14 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
     distanzaDalMuro, formattaDistanza, mostraMisura, segnaPosizione, pulisciSegni,
     puntoSuPista, dentroPista,
     render, ombraSotto, festeggia, intro, premiazione, presentazione,
+    /** Risparmio energetico: true, false o 'auto' (predefinito: acceso se il telefono non è in carica o è sotto il 30%). */
+    get risparmio() { return risparmioVoluto; },
+    set risparmio(v) { risparmioVoluto = v === 'auto' ? 'auto' : !!v; calcolaRisparmio(); },
+    get risparmioAttivo() { return risparmioAttivo; },
+    set suRisparmio(fn) { suRisparmio = fn; },
+    /** fps consigliati per il ciclo: 60 quando qualcosa si muove, 30 da fermi (20 da fermi in risparmio). */
+    get fpsConsigliati() { return inMovimento() ? 60 : risparmioAttivo ? 20 : 30; },
+    get inMovimento() { return inMovimento(); },
     /** Bottiglie-ostacolo: imposta([{ id, x, z }]) (max 3), togli(), colpita(id, intensita 0..1, {x,z} del tappo). */
     ostacoli: {
       imposta: impostaOstacoli, togli: togliOstacoli, colpita: colpitaOstacolo,

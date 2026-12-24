@@ -915,7 +915,7 @@ export function creaTabellone({ larghezza = 4.6, altezza = 2.0 } = {}) {
 
   const stato = { titolo: 'TAPPI', sottotitolo: '', righe: [], messaggio: null, tMessaggio: 0 };
   const coda = [];
-  let anim = null, tAnim = 0, tGlob = 0, sporco = true, esterni = false;
+  let anim = null, tAnim = 0, tGlob = 0, sporco = true, esterni = false, risparmio = false;
   const mostrati = new Map();
   let rulla = false, dtUltimo = 0;
   let ascoltatore = null;
@@ -1073,6 +1073,8 @@ export function creaTabellone({ larghezza = 4.6, altezza = 2.0 } = {}) {
     },
     /** Ferma l'animazione in corso e svuota la coda (torna la classifica). */
     interrompi() { coda.length = 0; anim = null; sporco = true; ridisegna(); },
+    impostaRisparmio(v) { risparmio = !!v; },
+    get inAnimazione() { return !!anim || coda.length > 0; },
     /** Chiamata quando parte un'animazione: (evento, definizione) => {} (usata dall'arena per il pubblico). */
     set suEvento(f) { ascoltatore = f; },
     get eventiEsterni() { return esterni; },
@@ -1095,7 +1097,7 @@ export function creaTabellone({ larghezza = 4.6, altezza = 2.0 } = {}) {
       }
       // classifica: ridisegno solo quando serve, a ~8 fps per il cursore lampeggiante e la scritta in attesa
       api._t = (api._t ?? 0) + dt;
-      if (sporco || rulla || api._t > 0.12) { api._t = 0; sporco = false; rulla = false; ridisegna(); }
+      if (sporco || rulla || api._t > (risparmio ? 0.25 : 0.12)) { api._t = 0; sporco = false; rulla = false; ridisegna(); }
     },
   };
   ridisegna();

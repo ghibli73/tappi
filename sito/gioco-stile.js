@@ -182,6 +182,7 @@ export function creaCabina(contenitore, chiParla) {
   const bocche = t.map((x) => x.querySelector('.bocca'));
   let spento = 0;
   setInterval(() => {
+    if (document.hidden || (!chiParla() && !el.classList.contains('su'))) return; // niente lavoro quando non si vede
     const chi = chiParla();
     if (chi) { el.classList.add('su'); spento = 0; } else if (++spento > 12) el.classList.remove('su');
     t.forEach((x, i) => x.classList.toggle('parla', chi === i + 1));

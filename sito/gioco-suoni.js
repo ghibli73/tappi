@@ -22,9 +22,16 @@ function prepara() {
   return ctx;
 }
 
+/** Con l'app in secondo piano si ferma l'audio (risparmio di batteria); al ritorno riparte. */
+let sospeso = false;
+export function sospendi(si) {
+  sospeso = !!si;
+  try { if (!ctx) return; if (si) ctx.suspend(); else ctx.resume(); } catch {}
+}
+
 /** Da chiamare in un gestore di tocco/clic: i browser avviano l'audio solo dopo un gesto. */
 export function sblocca() {
-  try { prepara(); if (ctx?.state === 'suspended') ctx.resume(); } catch {}
+  try { prepara(); if (ctx?.state === 'suspended' && !sospeso) ctx.resume(); } catch {}
 }
 
 export function attiva(si) {

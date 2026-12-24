@@ -1633,6 +1633,7 @@ $('apriImpostazioni').onclick = () => {
   $('campoGrafica').hidden = typeof amb.impostaQualita !== 'function';
   $('campoVibra').hidden = !V.disponibile();
   $('vibra').value = V.vibrazioneAttiva() ? 'si' : 'no';
+  $('energia').value = ['auto', 'si', 'no'].includes(sceltaEnergia) ? sceltaEnergia : 'auto';
   $('impostazioni').hidden = false;
 };
 $('grafica').onchange = async (e) => {
@@ -1641,6 +1642,7 @@ $('grafica').onchange = async (e) => {
   try { const q = await amb.impostaQualita?.(sceltaGrafica); $('graficaInfo').textContent = sceltaGrafica === 'auto' && q ? `Ora in uso: ${{ bassa: 'leggera', media: 'normale', alta: 'alta' }[q] || q}` : ''; }
   catch (err) { console.error(err); $('graficaInfo').textContent = ''; }
 };
+$('energia').onchange = (e) => { sceltaEnergia = e.target.value; try { localStorage.setItem(CHIAVE_ENERGIA, sceltaEnergia); } catch {} applicaEnergia(); };
 $('vibra').onchange = (e) => V.attivaVibrazione(e.target.value === 'si');
 $('apriSalvataggi').onclick = async () => { const SV = await import('./gioco-salvataggi.js'); SV.apriPannello({ avviso }); };
 
@@ -1757,8 +1759,37 @@ renderer.domElement.addEventListener('pointercancel', fineTocco);
 // ---------------------------------------------------------------- ciclo
 const orologio = new THREE.Clock();
 const v = new THREE.Vector3();
-function ciclo() {
-  const dt = Math.min(orologio.getDelta(), 0.1);
+// Risparmio di batteria: si disegna a 60 fotogrammi al secondo solo quando qualcosa si muove (tiro in volo, moviola,
+// dito sullo schermo, intro, podio, camera in viaggio: amb.fpsConsigliati), meno nei momenti fermi, a 4 dietro il menu
+// (che copre tutto) e mai con l'app in secondo piano. La scelta Auto / Sì / No va all'ambiente (amb.risparmio):
+// con il risparmio acceso l'ambiente abbassa anche risoluzione ed effetti, e qui il massimo diventa 30.
+const CHIAVE_ENERGIA = 'tappi-energia';
+let sceltaEnergia = (() => { try { return localStorage.getItem(CHIAVE_ENERGIA) || 'auto'; } catch { return 'auto'; } })();
+const applicaEnergia = () => { try { if ('risparmio' in amb || amb.impostaRisparmio) { const v = sceltaEnergia === 'si' ? true : sceltaEnergia === 'no' ? false : 'auto'; if (amb.impostaRisparmio) amb.impostaRisparmio(v); else amb.risparmio = v; } } catch (e) { console.error(e); } };
+applicaEnergia();
+const inRisparmio = () => (typeof amb.risparmioAttivo === 'boolean' ? amb.risparmioAttivo : sceltaEnergia === 'si');
+let ultimoInput = performance.now();
+addEventListener('pointerdown', () => { ultimoInput = performance.now(); }, true);
+addEventListener('pointermove', () => { ultimoInput = performance.now(); }, { capture: true, passive: true });
+function fpsVoluti() {
+  if (!$('menu').hidden && P.fase === 'menu') return performance.now() - ultimoInput < 1500 ? 30 : 4; // il menu copre la scena
+  const max = inRisparmio() ? 30 : 60;
+  if (P.fase === 'volo' || P.fase === 'moviola' || tocco.id !== null || disegnoReel || P.fase === 'menu') return max; // menu nascosto = intro, podio, campionati
+  const fermo = sceltaEnergia === 'no' ? 60 : inRisparmio() ? 20 : 30;
+  return Math.min(max, Math.max(fermo, Number(amb.fpsConsigliati) || 0));
+}
+let ultimoFotogramma = 0, ciclandoInPausa = false;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { suoni.sospendi?.(true); try { tele.zitto(); } catch {} }
+  else { suoni.sospendi?.(false); orologio.getDelta(); ultimoInput = performance.now(); if (ciclandoInPausa) { ciclandoInPausa = false; requestAnimationFrame(ciclo); } }
+});
+function ciclo(ora = performance.now()) {
+  if (document.hidden) { ciclandoInPausa = true; return; } // riparte da visibilitychange
+  const fps = fpsVoluti();
+  // anche sugli schermi a 90/120 Hz non si va oltre 60
+  if (ora - ultimoFotogramma < 1000 / fps - 4) { requestAnimationFrame(ciclo); return; }
+  ultimoFotogramma = ora;
+  const dt = Math.min(orologio.getDelta(), fps < 10 ? 0.25 : 0.1);
   if (P.fase === 'volo' || P.fase === 'attesa' || P.fase === 'mira') {
     let eventi;
     try { eventi = fis.passo(dt); } catch (e) { console.error(e); }
@@ -1789,7 +1820,7 @@ function ciclo() {
   if (P.fase === 'moviola') moviola.passo(dt);
   try { amb.aggiorna?.(dt); } catch (e) { console.error(e); }
   aggiornaCamera(dt);
-  if (amb.render) { try { amb.render(); } catch (e) { console.error(e); renderer.render(scene, camera); } } else renderer.render(scene, camera);
+  if (amb.render) { try { amb.render(dt); } catch (e) { console.error(e); renderer.render(scene, camera); } } else renderer.render(scene, camera);
   if (disegnoReel) { try { disegnoReel(); } catch (e) { console.error(e); } } // subito dopo il render: il canvas WebGL è ancora pieno
   for (const e of document.querySelectorAll('.etichetta')) {
     v.copy(e._mesh.position); v.y += 0.02; v.project(camera);

@@ -260,6 +260,8 @@ function creaSpalti(radice, { yPavimento, zDa, zA, xInizio, file, riempimento, s
     silenzio(si = true) { quieteObiettivo = si ? 1 : 0; if (si) { eccitazione = 0; applauso = 0; } },
     /** Un tifoso su cinque sventola la bandiera di uno di questi stati (codici, es. ['IT', 'BR']); [] per toglierle. */
     bandiere(codici = []) { impostaBandiere(codici, disegnaBandiera); },
+    /** Ogni quanti secondi si aggiorna la posa del pubblico (0 = a ogni fotogramma). */
+    impostaPasso(v) { passoPosa = v; },
     /** Posizioni del pubblico (per flash e coriandoli). */
     get posti() { return posti; },
     aggiorna(dt) {
