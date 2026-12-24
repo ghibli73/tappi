@@ -131,6 +131,29 @@ const DUREZZA_STD = 3;
 const tremore = (durezza) => 1 + 0.12 * ((durezza ?? DUREZZA_STD) - DUREZZA_STD);
 const ID_MIO = '__bot__';
 const CAMPI_FISICI = ['raggio', 'massa', 'attrito', 'restituzione', 'altezza'];
+const CAMPI_TAVOLA = ['ostacoli', 'bottiglie', 'superficie', 'materiale', 'campo'];
+
+// Ostacoli fissi della tavola (le bottiglie), come cerchi { x, z, raggio } nel piano.
+function ostacoliFissi(pista) {
+  return [...(pista.ostacoli || []), ...(pista.bottiglie || [])]
+    .filter((o) => o && o.attivo !== false && Number.isFinite(o.x) && Number.isFinite(o.z));
+}
+
+// La via di un tiro dalla linea di lancio fino a zFino è libera da tappi fermi e ostacoli?
+function viaLibera(mondo, angolo, zFino = mondo.pista.lunghezza) {
+  const ux = Math.sin(angolo), uz = Math.cos(angolo);
+  const r = F.PARAMETRI_DEFAULT.tappo.raggio;
+  const cerchi = [
+    ...mondo.tappi.filter((t) => t.id !== ID_MIO && t.stato === 'fermo' && t.z > 0).map((t) => ({ x: t.x, z: t.z, raggio: t.raggio })),
+    ...ostacoliFissi(mondo.pista).map((o) => ({ x: o.x, z: o.z, raggio: o.raggio ?? 0.035 })),
+  ];
+  return cerchi.every((c) => {
+    const proj = c.x * ux + c.z * uz;
+    if (proj <= 0 || proj * uz > zFino) return true;
+    const perp = Math.abs(c.x * uz - c.z * ux);
+    return perp > c.raggio + r + 0.004;
+  });
+}
 
 // ---------------------------------------------------------------- simulazione
 
@@ -147,6 +170,8 @@ function costruisciMondo(sit) {
       ...(sit.nodi ? { nodi: sit.nodi.map((n) => ({ ...n })) } : {}),
       ...(sit.zone ? { zone: structuredClone(sit.zone) } : {}),
       ...(sit.scanalature ? { scanalature: structuredClone(sit.scanalature) } : {}),
+      // campi nuovi (bottiglie-ostacolo, superfici di rame, oro, legni rovinati…): copiati così come sono
+      ...Object.fromEntries(CAMPI_TAVOLA.filter((k) => sit[k] != null).map((k) => [k, structuredClone(sit[k])])),
       // qualunque altra caratteristica della tavola (scanalature, usura, …) nel formato di fisica.js
       ...(sit.tavola ? structuredClone(sit.tavola) : {}) },
   });
@@ -395,23 +420,35 @@ export function creaBot(livelloId = 4, opzioni = {}) {
     const lista = [];
 
     // ACCOSTO: fermarsi vicino al muro. Più angoli, per poter aggirare un tappo davanti.
+    const conOstacoli = ostacoliFissi(mondo.pista).length > 0;
     let angoli = p.prove > 3 ? [0, 0.03, -0.03] : [0];
-    // fino all'Amatore niente calcolo degli angoli, ma se un tappo è proprio sulla via dritta
-    // anche il principiante tira un po' di lato, "a occhio"
-    if (p.prove <= 3) {
-      const ostacolo = mondo.tappi.some((t) => t.id !== ID_MIO && t.stato === 'fermo' && t.z > 0 && Math.abs(t.x) < 0.035);
-      if (ostacolo) angoli = [(rng() < 0.5 ? -1 : 1) * (0.025 + 0.03 * rng())];
+    if (p.prove > 3 && conOstacoli) {
+      // con le bottiglie in pista cerca le vie libere anche più di lato
+      const tutte = [0, 0.03, -0.03, 0.06, -0.06, 0.09, -0.09, 0.12, -0.12];
+      const libere = tutte.filter((a) => viaLibera(mondo, a));
+      angoli = libere.length ? libere.slice(0, 5) : [0, 0.03, -0.03];
+    }
+    // fino all'Amatore niente calcolo degli angoli, ma se un tappo o una bottiglia è proprio sulla
+    // via dritta anche il principiante tira un po' di lato, "a occhio"
+    if (p.prove <= 3 && !viaLibera(mondo, 0)) {
+      const lato = rng() < 0.5 ? -1 : 1;
+      const prove = [0.03, 0.05, 0.07, 0.1, 0.13].map((a) => a * lato);
+      const ok = prove.find((a) => viaLibera(mondo, a)) ?? prove[1];
+      angoli = [ok + (rng() - 0.5) * 0.02];
     }
     const margini = (p.margine === 'calcolato' ? [0.01, 0.04, 0.1, 0.2] : [p.margine * (0.6 + 0.8 * rng())])
       .map((m) => Math.max(0.003, m + stile.margine * (11 - livello) / 10)); // i più forti si fanno condizionare meno
     // la stima analitica conosce solo il legno: chi sa calcolare misura con una prova (bisezione)
     // quanto nodi, usura e scanalature cambiano la forza, e applica la correzione a tutte le idee
-    const irregolare = ['nodi', 'zone', 'scanalature'].some((k) => mondo.pista[k]?.length);
+    // (anche superfici speciali e bottiglie: la prova si fa su una via libera)
+    const irregolare = ['nodi', 'zone', 'scanalature'].some((k) => mondo.pista[k]?.length)
+      || conOstacoli || ['superficie', 'materiale', 'campo'].some((k) => mondo.pista[k] != null);
     let fattoreTavola = 1;
     if (p.prove > 0 && irregolare) {
       const m = margini[Math.floor(margini.length / 2)];
-      const stima = tensionePer(mondo, m, 0, 0, durezza);
-      if (stima > 0) fattoreTavola = tensionePer(mondo, m, 0, 8, durezza) / stima;
+      const aProva = angoli.find((a) => viaLibera({ ...mondo, tappi: [] }, a)) ?? angoli[0];
+      const stima = tensionePer(mondo, m, aProva, 0, durezza);
+      if (stima > 0) fattoreTavola = tensionePer(mondo, m, aProva, 8, durezza) / stima;
     }
     for (const angolo of angoli) {
       // con sponde "uscita" l'angolo deve lasciare il tappo in pista

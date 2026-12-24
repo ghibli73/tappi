@@ -17,12 +17,14 @@ import('./tappi-bandiere.js').then((m) => { modBandiere = m; }).catch(() => {});
 import('./tappi.js').then((m) => { modTappi = m; }).catch(() => {});
 
 const facce = new Map();
+const SET_BANDIERE = new Set(['stati', 'nonRiconosciuti', 'regioniItaliane', 'regioniEuropee', 'statiUsa']);
+const proporzioni = (codice) => modBandiere?.proporzioniBandiera?.(codice) ?? 1.5;
 /** Immagine del giocatore: codice bandiera (set 'stati') o canvas della faccia del tappo (altri set). */
 export function immagine(g) {
   if (!g) return null;
   const set = g.set ?? 'stati', el = g.stato ?? g.elemento ?? g.bandiera;
   if (!el) return null;
-  if (set === 'stati') return String(el);
+  if (set === 'stati' || SET_BANDIERE.has(set)) return String(el); // bandiere: disegnate con le loro proporzioni
   const k = `${set}|${el}`;
   if (!facce.has(k) && modTappi?.facciaCanvas) facce.set(k, modTappi.facciaCanvas({ set, elemento: el }, 64));
   return facce.get(k) ?? null;
@@ -78,7 +80,12 @@ function tappo(d, x, y, r, rot = 0, img = null, colore = '#c8c8c8') {
   d.fillStyle = '#9a9a9a'; d.fill();
   d.beginPath(); d.arc(0, 0, r * 0.72, 0, Math.PI * 2); d.closePath();
   d.save(); d.clip();
-  if (typeof img === 'string' && modBandiere?.disegnaBandiera) modBandiere.disegnaBandiera(d, img, -r, -r * 0.72, r * 2, r * 1.44);
+  if (typeof img === 'string' && modBandiere?.disegnaBandiera) {
+    // alta quanto la faccia, larga secondo le sue proporzioni (come sul tappo vero): niente schiacciamenti
+    const h = r * 1.44, w = h * Math.min(1.3, proporzioni(img));
+    d.fillStyle = '#d8d8d8'; d.fillRect(-r, -r, r * 2, r * 2);
+    modBandiere.disegnaBandiera(d, img, -w / 2, -h / 2, w, h);
+  }
   else if (img && typeof img === 'object') d.drawImage(img, -r * 0.72, -r * 0.72, r * 1.44, r * 1.44);
   else { d.fillStyle = colore; d.fillRect(-r, -r, r * 2, r * 2); }
   d.restore();
@@ -107,8 +114,18 @@ function logoTappo(d, x, y, r, rot = 0) {
 }
 
 function bandiera(d, img, x, y, w, h, colore = '#666') {
-  if (typeof img === 'string' && modBandiere?.disegnaBandiera?.(d, img, x, y, w, h)) return;
-  if (img && typeof img === 'object' && 'width' in img) { d.drawImage(img, x, y, w, h); return; }
+  if (typeof img === 'string' && modBandiere?.disegnaBandiera) {
+    // dentro il riquadro w×h con le proporzioni vere della bandiera, centrata
+    const pr = proporzioni(img);
+    let bw = w, bh = w / pr;
+    if (bh > h) { bh = h; bw = h * pr; }
+    if (modBandiere.disegnaBandiera(d, img, x + (w - bw) / 2, y + (h - bh) / 2, bw, bh) !== false) return;
+  }
+  if (img && typeof img === 'object' && 'width' in img) {
+    // faccia tonda del tappo (set senza bandiere): quadrata, mai stirata
+    const l = Math.min(w, h) * 1.08;
+    tappo(d, x + w / 2, y + h / 2, l / 2, 0, img); return;
+  }
   d.fillStyle = colore; d.fillRect(x, y, w, h);
 }
 

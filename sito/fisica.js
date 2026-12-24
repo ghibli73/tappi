@@ -11,7 +11,7 @@ export const PARAMETRI_DEFAULT = Object.freeze({
     lunghezza: 3.0,      // m, tavola di legno: dalla linea di lancio (z=0) alla faccia del muro
     larghezza: 0.6,      // m, distanza fra le sponde
     sponde: 'rimbalzo',  // 'rimbalzo' (le sponde respingono) | 'uscita' (il tappo che le passa è fuori)
-    restituzioneSponde: 0.45,  // acciaio su legno
+    // restituzioneSponde: se manca la decide il materiale (legni 0,45); indicarla la forza
     // Parete di fondo in gomma (richiesta della persona): restituzione che cresce con la velocità
     // d'impatto, e(v) = max · v² / (v² + v0²). Un tocco leggero quasi non rimbalza,
     // un tiro troppo forte torna indietro.
@@ -19,7 +19,8 @@ export const PARAMETRI_DEFAULT = Object.freeze({
     velocitaRimbalzoMuro: 0.8, // m/s (v0): a questa velocità e = metà del massimo
     materialeMuro: 'gomma',
     zFondo: -0.6,              // sponda di legno che chiude dietro la zona di lancio (ambiente.md)
-    legno: 'faggio',           // essenza della tavola, vedi LEGNI
+    legno: 'faggio',           // superficie: id di LEGNI o di MATERIALI_SPECIALI
+    ostacoli: [],              // bottiglie: [{ id, x, z, raggio? }], max 3
     // Irregolarità della tavola, nel formato di amb.irregolarita (ambiente.js), coordinate mondo:
     nodi: [],          // [{ x, z, raggio | raggioX+raggioZ, fattore?, rilievo? }]   nodi: più duri, sporgono e frenano
     zone: [],          // [{ tipo:'usura'|'macchia', x, z, raggio | raggioX+raggioZ, fattore?, rilievo? }]
@@ -76,8 +77,46 @@ export const LEGNI = Object.freeze([
   Object.freeze({ id: 'pino',     nome: 'Pino',     fattore: 1.18 }),
 ]);
 
+// Materiali speciali dei campi (premi e sblocchi). Stessa forma dei LEGNI più:
+// restituzioneSponde (le sponde sono dello stesso materiale), suono (per gli eventi) e famiglia.
+// Il legno marcio ha fattore basso (1,08) perché frenano soprattutto i suoi molti nodi e scanalature.
+// I fattori restano fra 0,5 e 1,12 così ogni tappo, con ogni elastico, arriva al muro
+// e nessun campo è ingiocabile ("attenzione alla fisica").
+export const MATERIALI_SPECIALI = Object.freeze([
+  Object.freeze({ id: 'rame',     nome: 'Rame',              famiglia: 'metallo',  fattore: 0.80, restituzioneSponde: 0.55, suono: 'rame' }),
+  Object.freeze({ id: 'oro',      nome: 'Oro',               famiglia: 'metallo',  fattore: 0.70, restituzioneSponde: 0.50, suono: 'oro' }),
+  Object.freeze({ id: 'latta',    nome: 'Latta',             famiglia: 'metallo',  fattore: 0.90, restituzioneSponde: 0.50, suono: 'latta' }),
+  Object.freeze({ id: 'rovinato', nome: 'Legno marcio',      famiglia: 'legno',    fattore: 1.08, restituzioneSponde: 0.30, suono: 'legno' }),
+  Object.freeze({ id: 'marmo',    nome: 'Marmo',             famiglia: 'pietra',   fattore: 0.65, restituzioneSponde: 0.60, suono: 'pietra' }),
+  Object.freeze({ id: 'vetro',    nome: 'Vetro',             famiglia: 'vetro',    fattore: 0.55, restituzioneSponde: 0.60, suono: 'vetro' }),
+  Object.freeze({ id: 'ghiaccio', nome: 'Ghiaccio',          famiglia: 'ghiaccio', fattore: 0.50, restituzioneSponde: 0.40, suono: 'ghiaccio' }),
+  Object.freeze({ id: 'feltro',   nome: 'Panno da biliardo', famiglia: 'tessuto',  fattore: 1.12, restituzioneSponde: 0.70, suono: 'panno' }),
+]);
+// Tutte le superfici: i legni normali (sponde 0,45, suono legno) e i materiali speciali.
+export const MATERIALI = Object.freeze([
+  ...LEGNI.map(l => Object.freeze({ ...l, famiglia: 'legno', restituzioneSponde: 0.45, suono: 'legno' })),
+  ...MATERIALI_SPECIALI,
+]);
+
+// Superficie della tavola per id (legno o materiale speciale); faggio se l'id è sconosciuto.
 export function legno(id) {
-  return LEGNI.find(l => l.id === id) ?? LEGNI.find(l => l.id === 'faggio');
+  return MATERIALI.find(l => l.id === id) ?? MATERIALI.find(l => l.id === 'faggio');
+}
+export const materiale = legno;
+
+const idSuperficie = P => P.materiale ?? P.legno;
+// Materiale degli eventi sonori su tavola e sponde: 'metallo-legno', 'metallo-rame', ...
+const suonoTavola = P => `metallo-${legno(idSuperficie(P)).suono}`;
+const restSponde = P => P.restituzioneSponde ?? legno(idSuperficie(P)).restituzioneSponde;
+
+// Bottiglie-ostacolo: al massimo 3. Sono di vetro e pesano ~0,5 kg contro i 2 g del tappo:
+// per la fisica sono cilindri fermi (il tappo rimbalza, la bottiglia non si muove).
+export const MAX_OSTACOLI = 3;
+export const BOTTIGLIA_DEFAULT = Object.freeze({ tipo: 'bottiglia', raggio: 0.033, restituzione: 0.55 });
+function normalizzaOstacoli(lista) {
+  const l = (lista || []).filter(o => o && o.attivo !== false);
+  if (l.length > MAX_OSTACOLI) throw new Error(`Al massimo ${MAX_OSTACOLI} ostacoli (ricevuti ${l.length})`);
+  return l.map((o, i) => ({ ...BOTTIGLIA_DEFAULT, ...o, id: o.id ?? `bottiglia${i + 1}` }));
 }
 
 // Valori di default delle irregolarità, se ambiente.js non li indica.
@@ -98,7 +137,7 @@ const difetto = e => IRREGOLARITA_DEFAULT[e.tipo === 'macchia' ? 'macchia' : e.t
 
 // Fattore di attrito della tavola nel punto (x, z): essenza × nodi × zone (usura, macchie).
 export function fattoreAttrito(pista, x, z, raggio = 0) {
-  let f = legno(pista.legno).fattore;
+  let f = legno(idSuperficie(pista)).fattore;
   for (const n of pista.nodi || []) {
     const q = qEllisse(n, x, z, raggio * 0.7);
     if (q < 1) f *= 1 + ((n.fattore ?? IRREGOLARITA_DEFAULT.nodo.fattore) - 1) * Math.min(1, 2 * (1 - q));
@@ -216,7 +255,8 @@ export function clonaMondo(mondo) {
   return {
     ...mondo,
     pista: { ...mondo.pista, nodi: (mondo.pista.nodi || []).map(n => ({ ...n })),
-      zone: (mondo.pista.zone || []).map(n => ({ ...n })), scanalature: (mondo.pista.scanalature || []).map(n => ({ ...n })) },
+      zone: (mondo.pista.zone || []).map(n => ({ ...n })), scanalature: (mondo.pista.scanalature || []).map(n => ({ ...n })),
+      ostacoli: (mondo.pista.ostacoli || []).map(n => ({ ...n })) },
     elastico: { ...mondo.elastico },
     simulazione: { ...mondo.simulazione },
     tappoBase: { ...mondo.tappoBase },
@@ -349,7 +389,7 @@ export function passo(mondo, dt = mondo.simulazione.dt) {
         const salto = 0.05 * k * Math.abs(vPerp);       // m/s verso l'alto
         if (salto > 0.03) { t.inAria = true; t.vy = Math.max(t.vy || 0, salto); }
         eventi.push({ tipo: 'scanalatura', id: t.id, direzione: s.tipo, velocita: Math.abs(vPerp),
-          intensita: intensita(vPerp * k, 5), materiale: 'metallo-legno', x: t.x, z: t.z });
+          intensita: intensita(vPerp * k, 5), materiale: suonoTavola(P), x: t.x, z: t.z });
       }
       const h = altezzaTavola(P, t.x, t.z, t.raggio);
       if (t.inAria) {
@@ -362,7 +402,7 @@ export function passo(mondo, dt = mondo.simulazione.dt) {
             // l'atterraggio frena: attrito durante l'urto verticale
             const v = Math.hypot(t.vx, t.vz), dv = Math.min(v, t.attrito * imp * 1.3);
             if (v > 0) { t.vx *= (v - dv) / v; t.vz *= (v - dv) / v; }
-            eventi.push({ tipo: 'sobbalzo', id: t.id, velocita: imp, intensita: intensita(imp, 0.6), materiale: 'metallo-legno', x: t.x, z: t.z });
+            eventi.push({ tipo: 'sobbalzo', id: t.id, velocita: imp, intensita: intensita(imp, 0.6), materiale: suonoTavola(P), x: t.x, z: t.z });
           } else { t.inAria = false; t.vy = 0; t.wSup = 0; }
         }
       } else t.y = h;
@@ -380,11 +420,11 @@ export function passo(mondo, dt = mondo.simulazione.dt) {
     if (t.stato !== 'inMovimento') continue;
     if (P.sponde === 'rimbalzo') {
       if (t.x > metaL - t.raggio && t.vx > 0) {
-        eventi.push({ tipo: 'urtoSponda', id: t.id, lato: 'destra', velocita: t.vx, intensita: intensita(t.vx), materiale: 'metallo-legno' });
-        t.x = metaL - t.raggio; t.vx = -t.vx * P.restituzioneSponde;
+        eventi.push({ tipo: 'urtoSponda', id: t.id, lato: 'destra', velocita: t.vx, intensita: intensita(t.vx), materiale: suonoTavola(P) });
+        t.x = metaL - t.raggio; t.vx = -t.vx * restSponde(P);
       } else if (t.x < -metaL + t.raggio && t.vx < 0) {
-        eventi.push({ tipo: 'urtoSponda', id: t.id, lato: 'sinistra', velocita: -t.vx, intensita: intensita(t.vx), materiale: 'metallo-legno' });
-        t.x = -metaL + t.raggio; t.vx = -t.vx * P.restituzioneSponde;
+        eventi.push({ tipo: 'urtoSponda', id: t.id, lato: 'sinistra', velocita: -t.vx, intensita: intensita(t.vx), materiale: suonoTavola(P) });
+        t.x = -metaL + t.raggio; t.vx = -t.vx * restSponde(P);
       }
     } else if (Math.abs(t.x) > metaL) {
       t.stato = 'fuori';
@@ -393,13 +433,33 @@ export function passo(mondo, dt = mondo.simulazione.dt) {
     }
     const zMin = (P.zFondo ?? -Infinity) + t.raggio;
     if (t.z < zMin && t.vz < 0) {
-      eventi.push({ tipo: 'urtoSponda', id: t.id, lato: 'fondo', velocita: -t.vz, intensita: intensita(t.vz), materiale: 'metallo-legno' });
-      t.z = zMin; t.vz = -t.vz * P.restituzioneSponde;
+      eventi.push({ tipo: 'urtoSponda', id: t.id, lato: 'fondo', velocita: -t.vz, intensita: intensita(t.vz), materiale: suonoTavola(P) });
+      t.z = zMin; t.vz = -t.vz * restSponde(P);
     }
     const zMax = P.lunghezza - t.raggio;
     if (t.z > zMax && t.vz > 0) {
       eventi.push({ tipo: 'urtoMuro', id: t.id, velocita: t.vz, intensita: intensita(t.vz), materiale: `metallo-${P.materialeMuro}` });
       t.z = zMax; t.vz = -t.vz * restituzioneMuro(P, t.vz);
+    }
+  }
+
+  // 2b. bottiglie-ostacolo (cilindri fermi di vetro)
+  for (const o of P.ostacoli || []) {
+    for (const t of mondo.tappi) {
+      if (t.stato !== 'inMovimento') continue;
+      const ro = o.raggio ?? BOTTIGLIA_DEFAULT.raggio;
+      const dx = t.x - o.x, dz = t.z - o.z, rr = t.raggio + ro;
+      const d2 = dx * dx + dz * dz;
+      if (d2 >= rr * rr) continue;
+      const d = Math.sqrt(d2) || 1e-9, nx = d2 ? dx / d : 0, nz = d2 ? dz / d : -1;
+      t.x = o.x + nx * rr; t.z = o.z + nz * rr;
+      const vn = t.vx * nx + t.vz * nz;
+      if (vn >= 0) continue;
+      const e = Math.min(o.restituzione ?? BOTTIGLIA_DEFAULT.restituzione, t.restituzione ?? 1);
+      t.vx -= (1 + e) * vn * nx; t.vz -= (1 + e) * vn * nz;
+      t.omega += ((t.vx * -nz + t.vz * nx) / t.raggio) * 0.1;
+      eventi.push({ tipo: 'urtoOstacolo', a: t.id, id: t.id, ostacolo: o.id, velocita: -vn, intensita: intensita(vn),
+        materiale: 'metallo-vetro', x: t.x, z: t.z });
     }
   }
 
@@ -508,7 +568,7 @@ export function simulaTiro(mondo, idTappo, tiro, opzioni = {}) {
 // Formula: v² = 2·μ·g·s. Può restituire > 1 se il bersaglio è irraggiungibile.
 export function forzaPerDistanza(mondo, tappo, distanza = 0, durezza) {
   const s = Math.max(0, mondo.pista.lunghezza - tappo.raggio - distanza);
-  const v = Math.sqrt(2 * tappo.attrito * legno(mondo.pista.legno).fattore * G * s); // nodi esclusi
+  const v = Math.sqrt(2 * tappo.attrito * legno(idSuperficie(mondo.pista)).fattore * G * s); // nodi esclusi
   const vMax = velocitaLancio(mondo, tappo, 1, durezza);
   return v / vMax;
 }
@@ -520,9 +580,10 @@ export function forzaPerDistanza(mondo, tappo, distanza = 0, durezza) {
 // prima della linea di lancio (z < 0) è fuori.
 const copiaLista = l => (l || []).map(e => ({ ...e }));
 
-export function creaFisica({ zMuro = 3, larghezza = 0.6, sponde = 'rimbalzo', legno: essenza, nodi, zone, scanalature, ...altro } = {}) {
+export function creaFisica({ zMuro = 3, larghezza = 0.6, sponde = 'rimbalzo', legno: essenza, materiale: mat, nodi, zone, scanalature, ostacoli, ...altro } = {}) {
   const pista = { ...(altro.pista || {}), lunghezza: zMuro, larghezza, sponde };
-  if (essenza) pista.legno = essenza;
+  if (essenza ?? mat) pista.legno = essenza ?? mat;
+  if (ostacoli) pista.ostacoli = normalizzaOstacoli(ostacoli);
   if (nodi) pista.nodi = copiaLista(nodi);
   if (zone) pista.zone = copiaLista(zone);
   if (scanalature) pista.scanalature = copiaLista(scanalature);
@@ -552,9 +613,21 @@ export function creaFisica({ zMuro = 3, larghezza = 0.6, sponde = 'rimbalzo', le
     impostaElastico(id, durezza) { durezzaElastico(durezza); trovaTappo(mondo, id).durezza = Number(durezza); },
     durezze: DUREZZE_ELASTICO,
     legni: LEGNI,
+    materiali: MATERIALI,
+    // Bottiglie-ostacolo (max 3). Tutti i metodi ritornano la lista attuale.
+    aggiungiOstacolo(id, dati = {}) {
+      const altri = mondo.pista.ostacoli.filter(o => o.id !== id);
+      mondo.pista.ostacoli = normalizzaOstacoli([...altri, { ...dati, id }]);
+      return this.ostacoli();
+    },
+    rimuoviOstacolo(id) { mondo.pista.ostacoli = mondo.pista.ostacoli.filter(o => o.id !== id); return this.ostacoli(); },
+    togliOstacoli() { mondo.pista.ostacoli = []; return []; },
+    impostaOstacoli(lista) { mondo.pista.ostacoli = normalizzaOstacoli(lista); return this.ostacoli(); },
+    ostacoli() { return mondo.pista.ostacoli.map(o => ({ ...o })); },
     // Cambia la tavola (essenza e irregolarità di amb.irregolarita), ad es. dopo amb.impostaLegno.
-    impostaTavola({ legno: essenza, nodi, zone, scanalature } = {}) {
-      if (essenza) mondo.pista.legno = essenza;
+    impostaTavola({ legno: essenza, materiale: mat, nodi, zone, scanalature, ostacoli } = {}) {
+      if (essenza ?? mat) mondo.pista.legno = essenza ?? mat;
+      if (ostacoli) mondo.pista.ostacoli = normalizzaOstacoli(ostacoli);
       if (nodi) mondo.pista.nodi = copiaLista(nodi);
       if (zone) mondo.pista.zone = copiaLista(zone);
       if (scanalature) mondo.pista.scanalature = copiaLista(scanalature);
@@ -572,7 +645,7 @@ export function creaFisica({ zMuro = 3, larghezza = 0.6, sponde = 'rimbalzo', le
       // un evento continuo per frame per ogni tappo che scivola sulla tavola (fruscio metallo su legno)
       for (const t of mondo.tappi) if (t.stato === 'inMovimento') {
         const v = Math.hypot(t.vx, t.vz);
-        eventi.push({ tipo: 'scivolamento', id: t.id, velocita: v, intensita: intensita(v, 6), materiale: 'metallo-legno', x: t.x, z: t.z });
+        eventi.push({ tipo: 'scivolamento', id: t.id, velocita: v, intensita: intensita(v, 6), materiale: suonoTavola(mondo.pista), x: t.x, z: t.z });
       }
       return eventi;
     },

@@ -53,7 +53,26 @@ export const LEGNI = Object.freeze([
   { id: 'pino',     nome: 'Pino',     base: '#e8c88f', vena: [170, 105, 45],  sponda: '#9a6a3a', venature: 70,  ondulazione: 12, nodi: 9 },
   { id: 'ciliegio', nome: 'Ciliegio', base: '#b8754a', vena: [110, 50, 25],   sponda: '#5a2a16', venature: 130, ondulazione: 6,  nodi: 2 },
   { id: 'noce',     nome: 'Noce',     base: '#7d5638', vena: [50, 30, 15],    sponda: '#3a2414', venature: 170, ondulazione: 10, nodi: 3 },
+  // campi speciali (stessi id di MATERIALI_SPECIALI in fisica.js): sbloccabili come premi
+  { id: 'rovinato', nome: 'Legno marcio', famiglia: 'legno', creepy: true, base: '#7a6a58', vena: [40, 32, 25], sponda: '#2e2620', venature: 220, ondulazione: 14, nodi: 14,
+    fuga: 0.004, profonditaFuga: 0.002, inchiostro: 'rgba(120,20,15,0.55)', speciale: true },
+  { id: 'rame',  nome: 'Rame',  famiglia: 'metallo', rgb: [196, 110, 66], rgbChiaro: [255, 190, 140], rgbScuro: [110, 50, 25], martellato: true, rivetti: true, lastra: 1.0, assi: 2,
+    sponda: '#8a4a28', metallo: 0.6, ruvido: 95, coloreFuga: 'rgba(60,25,10,0.9)', speciale: true },
+  { id: 'oro',   nome: 'Oro',   famiglia: 'metallo', rgb: [240, 196, 84], rgbChiaro: [255, 246, 190], rgbScuro: [140, 95, 20], lastra: 1.5, assi: 3,
+    sponda: '#c79a30', metallo: 0.6, ruvido: 70, coloreFuga: 'rgba(90,60,10,0.9)', inchiostro: 'rgba(90,50,0,0.6)', speciale: true },
+  { id: 'latta', nome: 'Latta', famiglia: 'metallo', rgb: [180, 186, 192], rgbChiaro: [240, 244, 248], rgbScuro: [100, 104, 110], rivetti: true, lastra: 0.75, assi: 2,
+    sponda: '#8e949a', metallo: 0.6, ruvido: 120, coloreFuga: 'rgba(40,42,46,0.9)', speciale: true },
+  { id: 'marmo', nome: 'Marmo', famiglia: 'pietra', rgb: [236, 232, 224], rgbChiaro: [255, 255, 252], rgbScuro: [110, 110, 118], lastra: 0.6, assi: 2, fuga: 0.0015, profonditaFuga: 0.0005,
+    sponda: '#5d5d63', ruvido: 45, coloreFuga: 'rgba(90,90,90,0.8)', speciale: true },
+  { id: 'vetro', nome: 'Vetro', famiglia: 'vetro', rgb: [28, 62, 70], rgbChiaro: [190, 240, 250], rgbScuro: [8, 20, 24], lastra: 1.5, assi: 1, fuga: 0.001, profonditaFuga: 0.0003,
+    sponda: '#1c3a40', ruvido: 18, coloreFuga: 'rgba(200,240,250,0.5)', inchiostro: 'rgba(220,250,255,0.55)', speciale: true },
+  { id: 'ghiaccio', nome: 'Ghiaccio', famiglia: 'ghiaccio', rgb: [196, 226, 240], rgbChiaro: [255, 255, 255], rgbScuro: [120, 170, 200], giunte: false,
+    sponda: '#9fc6dc', ruvido: 30, inchiostro: 'rgba(30,60,110,0.55)', speciale: true },
+  { id: 'feltro', nome: 'Panno da biliardo', famiglia: 'tessuto', rgb: [22, 110, 60], rgbChiaro: [80, 170, 110], rgbScuro: [10, 60, 30], giunte: false, varia: 0.03,
+    sponda: '#5a3520', ruvido: 245, inchiostro: 'rgba(240,240,220,0.6)', speciale: true },
 ]);
+/** Solo i campi speciali (premi da sbloccare). */
+export const CAMPI_SPECIALI = Object.freeze(LEGNI.filter((l) => l.speciale).map((l) => l.id));
 const legnoDaId = (id) => LEGNI.find((l) => l.id === id) ?? LEGNI[0];
 
 // ---------------------------------------------------------------------------
@@ -302,6 +321,19 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
   gruppoPista.add(piano);
 
   const legnoScuro = new THREE.MeshStandardMaterial({ color: legnoAttuale.sponda, roughness: 0.55 });
+  // metalli, vetro, ghiaccio: lucentezza del piano e delle sponde (le sponde sono dello stesso materiale, come in fisica)
+  function applicaSuperficie() {
+    const m = legnoAttuale, met = m.metallo ?? 0;
+    piano.material.metalness = met;
+    piano.material.bumpScale = m.famiglia === 'tessuto' ? 0.4 : m.famiglia && m.famiglia !== 'legno' ? 0.6 : 1.2;
+    piano.material.envMapIntensity = met ? 1.6 : 1;
+    legnoScuro.color.set(m.famiglia === 'tessuto' ? m.sponda : m.sponda);
+    legnoScuro.metalness = met;
+    legnoScuro.roughness = met ? 0.3 : m.famiglia === 'vetro' ? 0.08 : m.famiglia === 'ghiaccio' ? 0.15 : m.famiglia === 'pietra' ? 0.25 : 0.55;
+    legnoScuro.envMapIntensity = met ? 1.6 : 1;
+    legnoScuro.needsUpdate = true;
+  }
+  applicaSuperficie();
   const legnoArredo = new THREE.MeshStandardMaterial({ color: '#5a3520', roughness: 0.6 });
   const legnoBase = new THREE.MeshStandardMaterial({ color: '#8a5a34', roughness: 0.7 });
 
@@ -884,6 +916,48 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
     return g;
   }
 
+  // --- ostacoli: bottiglie ferme in pista (da 0 a 3, le posizioni le sceglie il gameplay) ------------------
+  // Base di raggio 0,033 m (= cilindro della fisica), alta 23,6 cm. colpita(id, intensita) la fa tremare.
+  const OST = { raggio: 0.033, altezza: 0.236, max: 3 };
+  const COLORI_OST = [['#4a2a0c', '#c8102e'], ['#1f4d1c', '#c9a227'], ['#24425e', '#d8d8d8']];
+  const ostacoli = new Map();
+  const gruppoOstacoli = new THREE.Group(); gruppoOstacoli.name = 'ostacoli'; radice.add(gruppoOstacoli);
+  const geoTappoOst = new THREE.CylinderGeometry(0.0145, 0.0155, 0.006, 21);
+  function togliOstacoli() {
+    for (const o of ostacoli.values()) { gruppoOstacoli.remove(o.g); o.g.traverse((m) => { if (m.isMesh) { m.geometry !== geoTappoOst && m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); } }); }
+    ostacoli.clear();
+  }
+  function impostaOstacoli(lista = []) {
+    togliOstacoli();
+    lista.slice(0, OST.max).forEach((o, i) => {
+      const g = creaBottiglia();
+      const [vetro, tappo] = COLORI_OST[i % COLORI_OST.length];
+      g.children[0].material.color.set(vetro);
+      const tp = new THREE.Mesh(geoTappoOst, new THREE.MeshStandardMaterial({ color: tappo, metalness: 0.8, roughness: 0.3 }));
+      tp.position.y = 0.239; tp.castShadow = true; g.add(tp);
+      g.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+      g.rotation.y = (i * 2.3) % (Math.PI * 2);
+      g.position.set(o.x ?? 0, 0, o.z ?? 1.5);
+      gruppoOstacoli.add(g);
+      ostacoli.set(o.id ?? i, { g, t: 9, a: 0, dir: 0, rotY: g.rotation.y });
+    });
+    return [...ostacoli.keys()];
+  }
+  function colpitaOstacolo(id, intensita = 0.5, da) {
+    const o = ostacoli.get(id); if (!o) return;
+    o.t = 0; o.a = 0.025 + 0.11 * Math.min(1, Math.max(0, intensita));
+    // si inclina dalla parte opposta al colpo (da = {x,z} del tappo, se c'è)
+    o.dir = da ? Math.atan2(o.g.position.x - da.x, o.g.position.z - da.z) : Math.random() * Math.PI * 2;
+  }
+  function aggiornaOstacoli(dt) {
+    for (const o of ostacoli.values()) {
+      if (o.t > 3) continue;
+      o.t += dt;
+      const ang = o.a * Math.exp(-o.t * 3.2) * Math.sin(o.t * 22);
+      o.g.rotation.set(Math.cos(o.dir) * ang, o.rotY, -Math.sin(o.dir) * ang);
+    }
+  }
+
   // posa del tappo-logo e della camera all'istante t (s) dell'intro
   const vA = new THREE.Vector3(), vB = new THREE.Vector3();
   function posaIntro(a) {
@@ -1262,9 +1336,9 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
     piano.material.map = tavola.mappa;
     piano.material.bumpMap = tavola.rilievo;
     piano.material.roughnessMap = tavola.ruvidita;
+    applicaSuperficie();
     piano.material.needsUpdate = true;
     vecchia.mappa.dispose(); vecchia.rilievo.dispose(); vecchia.ruvidita.dispose();
-    legnoScuro.color.set(legnoAttuale.sponda);
     return legnoAttuale;
   }
 
@@ -1416,6 +1490,7 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
     schiuma?.aggiorna(dt);
     if (!introAtt) logoARiposo(dt);
     aggiornaRiflettore(dt);
+    aggiornaOstacoli(dt);
     if (introAtt) aggiornaIntro(dt);
     else if (presAtt) aggiornaPresentazione(dt);
     else if (prem?.aggiorna(dt, vPremP, vPremG) && cam.modalita === 'premiazione') {
@@ -1486,6 +1561,7 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
 
   /** Toglie tutto dalla scena e libera la memoria GPU. */
   function distruggi() {
+    togliOstacoli();
     scene.remove(radice);
     radice.traverse((o) => {
       o.geometry?.dispose();
@@ -1530,6 +1606,12 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
     distanzaDalMuro, formattaDistanza, mostraMisura, segnaPosizione, pulisciSegni,
     puntoSuPista, dentroPista,
     render, ombraSotto, festeggia, intro, premiazione, presentazione,
+    /** Bottiglie-ostacolo: imposta([{ id, x, z }]) (max 3), togli(), colpita(id, intensita 0..1, {x,z} del tappo). */
+    ostacoli: {
+      imposta: impostaOstacoli, togli: togliOstacoli, colpita: colpitaOstacolo,
+      get lista() { return [...ostacoli.entries()].map(([id, o]) => ({ id, x: o.g.position.x, z: o.g.position.z, raggio: OST.raggio })); },
+      raggio: OST.raggio, altezza: OST.altezza, max: OST.max,
+    },
     /** Riflettore che segue il tappo: parte da solo con telecamera.segui; segui(oggetto | null) per guidarlo a mano. */
     riflettore: { segui(o) { bersaglioLuce = o ?? null; }, luce: riflettore },
     get effetti() { return effetti; },

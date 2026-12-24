@@ -142,3 +142,50 @@ export const CSS_TRANSIZIONI = `
 if (typeof document !== 'undefined' && !document.getElementById('stile-transizioni')) {
   const st = document.createElement('style'); st.id = 'stile-transizioni'; st.textContent = CSS_TRANSIZIONI; document.head.append(st);
 }
+
+
+// ---------------------------------------------------------------- cabina di commento (telecronisti disegnati)
+// Due personaggi originali in cuffia: il telecronista (baffi, giacca rossa) e la spalla tecnica (occhiali, gilet blu).
+// Compaiono in basso a sinistra solo mentre parlano; la bocca si apre e chiude a ritmo, chi parla si ingrandisce.
+function faccia({ pelle, capelli, giacca, baffi, occhiali }) {
+  return `<svg viewBox="0 0 100 110" width="58" height="64" aria-hidden="true">
+    <rect x="18" y="82" width="64" height="30" rx="14" fill="${giacca}"/>
+    <path d="M38 82 L50 96 L62 82" fill="#fff"/>
+    <ellipse cx="50" cy="50" rx="30" ry="34" fill="${pelle}"/>
+    <path d="M20 44 Q22 14 50 14 Q78 14 80 44 Q72 26 50 26 Q28 26 20 44Z" fill="${capelli}"/>
+    <path d="M14 50 Q14 16 50 12 Q86 16 86 50" fill="none" stroke="#222" stroke-width="5"/>
+    <rect x="8" y="42" width="12" height="20" rx="5" fill="#333"/><rect x="80" y="42" width="12" height="20" rx="5" fill="#333"/>
+    <path d="M86 60 Q86 78 66 80" fill="none" stroke="#333" stroke-width="3"/><circle cx="64" cy="80" r="4" fill="#333"/>
+    ${occhiali ? '<circle cx="39" cy="47" r="8" fill="none" stroke="#222" stroke-width="2.5"/><circle cx="61" cy="47" r="8" fill="none" stroke="#222" stroke-width="2.5"/><line x1="47" y1="47" x2="53" y2="47" stroke="#222" stroke-width="2.5"/>' : ''}
+    <circle cx="39" cy="47" r="3.2" fill="#222"/><circle cx="61" cy="47" r="3.2" fill="#222"/>
+    <path d="M32 38 l12 -2 M56 36 l12 2" stroke="${capelli}" stroke-width="3" stroke-linecap="round"/>
+    ${baffi ? `<path d="M36 64 Q43 58 50 63 Q57 58 64 64 Q57 66 50 65 Q43 66 36 64Z" fill="${capelli}"/>` : ''}
+    <ellipse class="bocca" cx="50" cy="71" rx="8" ry="2" fill="#5a1414"/>
+  </svg>`;
+}
+export function creaCabina(contenitore, chiParla) {
+  const el = document.createElement('div');
+  el.id = 'cabina'; el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = `<div class="tc t1">${faccia({ pelle: '#f1c27d', capelli: '#3b2414', giacca: '#c8221d', baffi: true })}<small>Telecronaca</small></div>
+    <div class="tc t2">${faccia({ pelle: '#e0ac69', capelli: '#7a7a7a', giacca: '#0d4f7a', occhiali: true })}<small>Commento</small></div>`;
+  const st = document.createElement('style');
+  st.textContent = `#cabina{position:fixed;left:8px;top:calc(max(10px,env(safe-area-inset-top)) + 150px);z-index:7;display:flex;gap:4px;pointer-events:none;
+    padding:6px 8px 4px;border-radius:14px;background:linear-gradient(#1d1a17e6,#2b2520e6);border:2px solid #c8a24a;box-shadow:0 4px 12px #0007;
+    opacity:0;transform:translateX(-120%);transition:opacity .25s,transform .35s cubic-bezier(.2,1.3,.4,1)}
+  #cabina.su{opacity:1;transform:none}
+  #cabina .tc{display:flex;flex-direction:column;align-items:center;transition:transform .2s,filter .2s;filter:saturate(.6) brightness(.8)}
+  #cabina .tc.parla{transform:scale(1.12);filter:none}
+  #cabina small{font:800 9px Nunito,sans-serif;color:#f6edd6;letter-spacing:.5px;text-transform:uppercase}`;
+  document.head.append(st);
+  contenitore.append(el);
+  const t = [el.querySelector('.t1'), el.querySelector('.t2')];
+  const bocche = t.map((x) => x.querySelector('.bocca'));
+  let spento = 0;
+  setInterval(() => {
+    const chi = chiParla();
+    if (chi) { el.classList.add('su'); spento = 0; } else if (++spento > 12) el.classList.remove('su');
+    t.forEach((x, i) => x.classList.toggle('parla', chi === i + 1));
+    bocche.forEach((b, i) => b.setAttribute('ry', chi === i + 1 ? String(2 + Math.random() * 7) : '2'));
+  }, 90);
+  return el;
+}

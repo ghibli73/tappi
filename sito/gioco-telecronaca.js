@@ -99,16 +99,25 @@ function lettore(file) {
   if (!lettori.has(file)) { const au = new Audio(new URL(file, urlBase).href); au.preload = 'auto'; lettori.set(file, au); }
   return lettori.get(file);
 }
-function suonaClip(e, grande) {
-  const voce = clip?.[e.tipo];
+// ultime frasi dette per ogni tipo: non si ripetono finché ce ne sono altre
+const recenti = new Map();
+function scegli(chiave, n) {
+  const r = recenti.get(chiave) || [];
+  const libere = [...Array(n).keys()].filter((i) => !r.includes(i));
+  const i = (libere.length ? libere : [...Array(n).keys()])[Math.floor(Math.random() * (libere.length || n))];
+  r.push(i); while (r.length > Math.max(0, Math.min(4, n - 1))) r.shift();
+  recenti.set(chiave, r);
+  return i;
+}
+function suonaClip(e, grande, chiave = e.tipo) {
+  const voce = clip?.[chiave];
   const lista = voce?.clip;
   if (!Array.isArray(lista) || !lista.length || typeof Audio === 'undefined') return false;
   const ora = performance.now();
   const occupato = inCorso && ora < inCorso.fine;
   if (occupato && !grande && ora - ultimoClip < 3000) return true; // un piccolo non interrompe
-  let i = Math.floor(Math.random() * lista.length);
-  if (lista.length > 1 && `${e.tipo}${i}` === ultimoPezzo) i = (i + 1) % lista.length;
-  ultimoPezzo = `${e.tipo}${i}`; ultimoClip = ora;
+  const i = scegli(chiave, lista.length);
+  ultimoPezzo = `${chiave}${i}`; ultimoClip = ora;
   const [inizio, durata] = lista[i];
   try { inCorso?.ferma(); } catch {}
   try {
@@ -118,11 +127,33 @@ function suonaClip(e, grande) {
     au.pause();
     au.currentTime = inizio;
     if (au.seeking) au.addEventListener('seeked', via, { once: true }); else via();
-    inCorso = { ferma() { clearTimeout(t); au.removeEventListener('seeked', via); au.pause(); }, fine: ora + durata * 1000 + 300 };
+    inCorso = { ferma() { clearTimeout(t); au.removeEventListener('seeked', via); au.pause(); }, fine: ora + durata * 1000 + 300, voce: chiave.startsWith('spalla:') ? 2 : 1, au };
   } catch (err) { console.error(err); return false; }
   return true;
 }
 export const voceRegistrata = () => !!clip;
+/** Chi sta parlando adesso: 1 (telecronista), 2 (spalla) o 0. Per animare i telecronisti disegnati. */
+export function chiParla() {
+  if (!inCorso?.au || inCorso.au.paused) return sintesi?.speaking ? 1 : 0;
+  return performance.now() < inCorso.fine ? inCorso.voce : 0;
+}
+
+// ---------------------------------------------------------------- seconda voce (commento tecnico)
+// Dopo la frase del telecronista, a volte risponde la "spalla" (clip 'spalla:<tipo>' in voce2.mp3);
+// fra un tiro e l'altro ogni tanto dice la sua ('spalla:attesa'). Così il commento è a due e meno ripetitivo.
+let timerSpalla = 0, ultimaSpalla = 0;
+function spalla(tipo, dopoMs, probabilita) {
+  const k = `spalla:${tipo}`;
+  if (!clip?.[k] || Math.random() > probabilita) return;
+  clearTimeout(timerSpalla);
+  timerSpalla = setTimeout(() => {
+    const ora = performance.now();
+    if (inCorso && ora < inCorso.fine - 250) return; // il telecronista sta ancora parlando di altro
+    if (ora - ultimaSpalla < 4000) return;
+    ultimaSpalla = ora;
+    suonaClip({ tipo }, false, k);
+  }, dopoMs);
+}
 
 /** Commenta un evento (stesso formato degli eventi del tabellone). */
 export function commenta(e) {
@@ -130,8 +161,10 @@ export function commenta(e) {
   const grandeC = GRANDI.has(e.tipo);
   if (clip?.[e.tipo]) {
     if (!grandeC && Math.random() > (PROBABILITA[e.tipo] ?? 0.6)) return;
-    suonaClip(e, grandeC); return;
+    if (suonaClip(e, grandeC) && inCorso) spalla(e.tipo, Math.max(300, inCorso.fine - performance.now() - 50), grandeC ? 0.6 : 0.35);
+    return;
   }
+  if (e.tipo === 'turno' && clip) { spalla('attesa', 900, 0.22); return; }
   // con la voce registrata non si mescola la voce del telefono per i tipi registrati; per i tipi nuovi senza clip
   // parla la voce del telefono, se c'è (non nella WebView dell'app)
   if (clip && !SENZA_CLIP_OK.has(e.tipo)) return;

@@ -11,6 +11,21 @@ export const STELLE_TRAGUARDO = { qualificato: 2, primoGirone: 1, gironeSuperato
 export const NOMI_TRAGUARDO = { qualificato: 'Qualificato', primoGirone: 'Primo nel girone', gironeSuperato: 'Girone superato', ripescato: 'Ripescato',
   tabellone: 'Eliminazione diretta', ottavi: 'Agli ottavi', quarti: 'Ai quarti', semifinale: 'In semifinale', finale: 'In finale' };
 const PASSO = 3;
+// premi (trofei) che si vincono una volta sola e danno stelle
+export const TROFEI = [
+  { id: 'perfetto', icona: '🎯', nome: 'Tiro perfetto', testo: 'un tappo a meno di 5 mm dal muro', stelle: 1 },
+  { id: 'jackpot', icona: '💰', nome: 'Jackpot', testo: 'tutti i 5 tappi nella fascia da 3', stelle: 3 },
+  { id: 'cappotto', icona: '🧥', nome: 'Cappotto', testo: "una mano vinta lasciando l'avversario a zero", stelle: 1 },
+  { id: 'carambola', icona: '🎱', nome: 'Carambola', testo: 'almeno 3 tappi in movimento con un tiro', stelle: 1 },
+  { id: 'bocciata', icona: '💥', nome: 'Bocciata', testo: 'un tappo avversario portato via', stelle: 1 },
+  { id: 'dueSuDue', icona: '✌️', nome: 'Due su due', testo: 'due tiri di fila nella fascia da 3', stelle: 1 },
+  { id: 'bottiglia', icona: '🍾', nome: 'Slalom', testo: 'un punto da 3 con le bottiglie in pista', stelle: 1 },
+  { id: 'vittorie10', icona: '🏅', nome: 'Dieci vittorie', testo: '10 partite vinte', stelle: 2 },
+  { id: 'serie', icona: '🔁', nome: 'Serie vinta', testo: 'una serie al meglio di 3 o di 5', stelle: 1 },
+  { id: 'amici', icona: '👥', nome: 'Re degli amici', testo: 'un torneo fra amici finito', stelle: 1 },
+  { id: 'allenamento', icona: '🏋️', nome: 'Sgobbone', testo: '100 tiri di allenamento', stelle: 1 },
+  { id: 'campi', icona: '🗺️', nome: 'Giramondo', testo: 'una partita vinta su ogni campo', stelle: 2 },
+];
 const LIBERI_LEGNI = ['faggio', 'acero'];
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -84,6 +99,10 @@ export function creaCarriera({ arene = [], legni = [], varianti = [] } = {}) {
       <p>Torneo vinto <b>3 ⭐</b>, secondo posto <b>2 ⭐</b>, terzo <b>1 ⭐</b>, sfida del giorno <b>1 ⭐</b>.
       Nei tornei valgono anche i traguardi: qualificazione <b>2 ⭐</b>; primo nel girone, girone superato, ripescaggio, accesso all'eliminazione diretta, ottavi, quarti, semifinale e finale <b>1 ⭐</b> ciascuno.
       ${prossimo ? `Prossimo sblocco: <b>${esc(prossimo.nome)}</b> a ${prossimo.costo} ⭐.` : 'Hai sbloccato tutto!'}</p>
+      <h3 style="margin:12px 0 6px">Premi</h3>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${TROFEI.map((x) => { const ok = (d.premiati || []).includes(`trofeo:${x.id}`);
+        return `<div style="padding:6px 8px;border-radius:12px;background:${ok ? '#fff3c4' : '#f1ead6'};opacity:${ok ? 1 : 0.7};font-size:13px;line-height:1.25"><span style="font-size:20px">${ok ? x.icona : '🔒'}</span> <b>${esc(x.nome)}</b> · ${x.stelle} ⭐<br><small>${esc(x.testo)}</small></div>`; }).join('')}</div>
+      <h3 style="margin:12px 0 6px">Sblocchi</h3>
       ${fila.length ? `<ul style="list-style:none;padding:0;margin:10px 0">${voci}</ul>` : ''}
       <div class="riga-btn"><button id="crChiudi">Chiudi</button></div></div>`;
     document.getElementById('gioco').append(el);
@@ -92,5 +111,13 @@ export function creaCarriera({ arene = [], legni = [], varianti = [] } = {}) {
     el.addEventListener('click', (e) => { if (e.target === el) chiudi(); });
   }
 
-  return { sbloccato, costo, premia, apriPannello, fila, stelle: () => leggi().stelle };
+  /** Premio: una volta sola; ritorna { trofeo, nuovi } o null. */
+  function premiaTrofeo(id) {
+    const t = TROFEI.find((x) => x.id === id); if (!t) return null;
+    const nuovi = premia(`trofeo:${id}`, t.stelle, t.nome, `trofeo:${id}`);
+    if (nuovi == null) return null;
+    return { trofeo: t, nuovi };
+  }
+  const trofeoVinto = (id) => (leggi().premiati || []).includes(`trofeo:${id}`);
+  return { sbloccato, costo, premia, premiaTrofeo, trofeoVinto, apriPannello, fila, stelle: () => leggi().stelle };
 }

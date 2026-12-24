@@ -78,6 +78,14 @@ export function urtoTappi(intensita = 0.5) {
 }
 
 /** Tappo contro il muro di legno (o una sponda). */
+// tappo contro bottiglia: tintinnio di vetro (parziali alte e non armoniche) + piccolo colpo
+export function urtoVetro(intensita = 0.5) {
+  if (!pronto()) return;
+  const t = ctx.currentTime + 0.003, k = Math.max(0.15, Math.min(1, intensita));
+  const base = 1900 + Math.random() * 300;
+  for (const [m, v, d] of [[1, 0.16, 0.5], [2.32, 0.09, 0.35], [3.9, 0.06, 0.25], [5.6, 0.035, 0.18]]) tono({ t, f0: base * m, dur: d * (0.6 + k * 0.5), vol: v * k });
+  burst({ t, dur: 0.02, freq: 4200, q: 1.5, vol: 0.25 * k });
+}
 export function urtoLegno(intensita = 0.5) {
   if (!pronto()) return;
   const t = ctx.currentTime, v = 0.15 + 0.85 * intensita;
@@ -202,6 +210,7 @@ export function eventi(lista) {
       const i = Math.max(0, Math.min(1, e.intensita ?? 0.5));
       if (e.tipo === 'scivolamento') scivolamento(e.id, i, e.velocita);
       else if (urti < 4 && e.tipo === 'urtoTappi') { urtoTappi(i); urti++; }
+      else if (urti < 4 && e.tipo === 'urtoOstacolo') { urtoVetro(i); urti++; }
       else if (urti < 4 && e.tipo === 'urtoMuro' && !/legno/.test(e.materiale ?? '')) { urtoGomma(i); urti++; }
       else if (urti < 4 && (e.tipo === 'urtoMuro' || e.tipo === 'urtoSponda')) { urtoLegno(i); urti++; }
       else if (e.tipo === 'fuori') caduta();

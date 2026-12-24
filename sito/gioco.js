@@ -469,8 +469,33 @@ function pulisciPista() {
   document.querySelectorAll('.etichetta').forEach((e) => e.remove());
 }
 
+// ---------------------------------------------------------------- ostacoli (bottiglie, da 0 a 3, scelta nel menu)
+// Posizioni nuove a ogni mano, fra 0,8 m dalla linea di lancio e 0,7 m dal muro, distanti fra loro almeno 25 cm.
+// Fisica: fis.impostaOstacoli; disegno: amb.ostacoli.imposta. Non in rete, nei tornei, nel tutorial e nella sfida.
+const CHIAVE_OSTACOLI = 'tappi-ostacoli';
+let sceltaOstacoli = (() => { try { return Number(localStorage.getItem(CHIAVE_OSTACOLI)) || 0; } catch { return 0; } })();
+$('ostacoliSel').value = String(sceltaOstacoli);
+$('ostacoliSel').onchange = (e) => { sceltaOstacoli = Number(e.target.value) || 0; try { localStorage.setItem(CHIAVE_OSTACOLI, String(sceltaOstacoli)); } catch {} };
+function preparaOstacoli() {
+  const n = P.rete || P.torneo || P.tutorial || P.sfida ? 0 : Math.max(0, Math.min(3, sceltaOstacoli));
+  const lista = [];
+  for (let k = 0; lista.length < n && k < 200; k++) {
+    const o = { id: `bottiglia${lista.length + 1}`, tipo: 'bottiglia', raggio: 0.033, x: (Math.random() * 2 - 1) * Math.min(0.2, larghezza / 2 - 0.08), z: 0.8 + Math.random() * (zMuro - 1.5) };
+    if (lista.every((q) => Math.hypot(q.x - o.x, q.z - o.z) > 0.25)) lista.push(o);
+  }
+  P.ostacoli = lista;
+  try { fis.impostaOstacoli ? fis.impostaOstacoli(lista) : null; } catch (e) { console.error(e); }
+  try { lista.length ? amb.ostacoli?.imposta?.(lista) : amb.ostacoli?.togli?.(); } catch (e) { console.error(e); }
+}
+function togliOstacoli() {
+  P.ostacoli = [];
+  try { fis.togliOstacoli?.(); } catch {}
+  try { amb.ostacoli?.togli?.(); } catch {}
+}
+
 function nuovaMano(partecipanti, tappiAtesta) {
   pulisciPista();
+  preparaOstacoli();
   P.manche++;
   P.partecipanti = partecipanti;
   for (const g of P.giocatori) { g.rimasti = partecipanti.includes(g) ? tappiAtesta : 0; g.ultimoTiro = 0; }
@@ -490,6 +515,9 @@ function creaTappoPer(g) {
   const opz = { variante: g.variante, set: g.set, elemento: g.elemento, ...(g.set === 'stati' ? { bandiera: g.elemento } : {}), nome: g.nome };
   let o;
   try { o = T.creaTappo(opz); } catch (e) { console.error(e); o = S.creaTappo(opz); }
+  // la faccia del tappo è disegnata con l'alto della bandiera verso -Z: in pista la si gira di mezzo giro,
+  // così dalla linea di lancio la bandiera si legge dritta (Italia col verde a sinistra). La fisica muove il gruppo.
+  if (o?.mesh) { const gr = new THREE.Group(); gr.add(o.mesh); o.mesh.rotation.y += Math.PI; gr.userData = o.mesh.userData; o.mesh = gr; }
   return o;
 }
 
@@ -586,7 +614,7 @@ function situazione(g) {
     inPunto: calcolaPunti().vincitore?.id ?? null,
     mioTappo: { raggio: P.attivo.raggio, massa: P.attivo.obj.massa, attrito: P.attivo.obj.attrito },
     durezze: DUREZZE, elastici: DUREZZE, durezza: g.durezza, elastico: g.durezza, io: g.id,
-    elasticiVietati: [...vietati(g)], legno: tavola.legno, nodi: tavola.nodi, tavola: tavola.oggetto,
+    elasticiVietati: [...vietati(g)], ostacoli: P.ostacoli || [], legno: tavola.legno, nodi: tavola.nodi, tavola: tavola.oggetto,
   };
 }
 
@@ -724,6 +752,8 @@ function fineLancioDopo() {
   P.fase = 'attesa';
   vista('alto');
   regia.accoda(eventiTiro); // gli eventi grandi portano la camera sul tabellone
+  trofeiDaEventi(eventiTiro, t.g);
+  if (t.g.tipo === 'umano' && !t.g.remoto && puntiTappo(d) >= 3 && P.ostacoli?.length) vinciTrofeo('bottiglia');
   aggiornaHud();
   if (P.tutorial) { setTimeout(() => regia.dopoGrandi(() => tutorialDopoTiro(P.tiriFatti, d)), 1500); return; }
   if (P.allenamento) { registraAllenamento(t, d); setTimeout(() => regia.dopoGrandi(prossimoTurno), 1400); return; }
@@ -747,8 +777,10 @@ function fineMano() {
     regia.accoda([{ tipo: 'fineMano', titolo: `MANO ${P.manche}`, sottotitolo: P.partecipanti.map((g) => `${g.nome} +${g.puntiMano}`).join(' · '),
       punti: Math.max(...P.partecipanti.map((g) => g.puntiMano)), intensita: 0.6, durata: 2200,
       giocatori: P.partecipanti.map((g) => ({ id: g.id, nome: g.nome, stato: g.elemento, set: g.set, punti: g.punti, puntiMano: g.puntiMano })) }]);
-    regia.accoda(spett.analizzaMano({ per: r.per, tappiInFascia, tappiAtesta: TAPPI_MANO, obiettivo: OBIETTIVO, vincitore: P.esito.vincitore,
-      giocatori: P.partecipanti.map((g) => ({ id: g.id, nome: g.nome, stato: g.elemento, set: g.set, punti: g.punti })) }));
+    const evMano = spett.analizzaMano({ per: r.per, tappiInFascia, tappiAtesta: TAPPI_MANO, obiettivo: OBIETTIVO, vincitore: P.esito.vincitore,
+      giocatori: P.partecipanti.map((g) => ({ id: g.id, nome: g.nome, stato: g.elemento, set: g.set, punti: g.punti })) });
+    regia.accoda(evMano);
+    for (const e of evMano) { const g = P.giocatori.find((x) => x.id === e.giocatore?.id); if (g) trofeiDaEventi([e], g); }
   } catch (e) { console.error(e); }
   const segnano = new Set(r.valori.keys());
   let n = 0;
@@ -799,11 +831,20 @@ function finePartita(v) {
   $('hud').hidden = true; $('potenza').hidden = $('aiuto').hidden = $('elastici').hidden = true;
   reg.fine(v, P.giocatori);
   try { aggiornaStorico(v); } catch (e) { console.error(e); }
+  try {
+    if (v.tipo === 'umano' && !v.remoto && !P.rete) {
+      const x = JSON.parse(localStorage.getItem('tappi-premi-conti') || '{}');
+      x.vinte = (x.vinte || 0) + 1; x.campi = [...new Set([...(x.campi || []), amb.arena || sceltaArena || ''])].filter(Boolean);
+      localStorage.setItem('tappi-premi-conti', JSON.stringify(x));
+      if (x.vinte >= 10) vinciTrofeo('vittorie10');
+      if ((amb.arene || []).length && (amb.arene || []).every((a) => x.campi.includes(a.id))) vinciTrofeo('campi');
+    }
+  } catch (e) { console.error(e); }
   // rivincita con un tocco: la prossima la comincia chi ha fatto meno punti
   P.primoRivincita = [...P.giocatori].sort((a, b) => a.punti - b.punti)[0]?.indice ?? 0;
   if (P.serie && !P.torneo && !P.rete) {
     P.serie.vinte[v.indice] = (P.serie.vinte[v.indice] || 0) + 1;
-    if (P.serie.vinte[v.indice] >= Math.ceil(P.serie.meglioDi / 2)) { P.serie.finita = true; P.serie.campione = v.indice; }
+    if (P.serie.vinte[v.indice] >= Math.ceil(P.serie.meglioDi / 2)) { P.serie.finita = true; P.serie.campione = v.indice; if (v.tipo === 'umano') vinciTrofeo('serie'); }
     else { mostraFinePartita(v); return; } // la premiazione solo a serie finita
   }
   // nei tornei la premiazione si fa solo alla fine del torneo (la chiama campionati-ui.js con premiazione())
@@ -820,7 +861,9 @@ function cerimonia() {
 async function cerimoniaPodio(podio) {
   if (!amb?.premiazione || !podio?.length) return;
   const v = podio.find((x) => x.posto === 1) || podio[0];
-  const codice = (v.set || 'stati') === 'stati' ? v.stato : null;
+  // inno del paese: per regioni, stati USA, città (codici tipo 'US-TX', 'IT-ABR') quello della nazione a cui appartengono
+  const set = v.set || 'stati';
+  const codice = set === 'stati' ? v.stato : set !== 'nonRiconosciuti' && set !== 'grafiche' && /^[A-Z]{2}-/.test(v.stato || '') ? v.stato.slice(0, 2) : null;
   let info = { titolo: '', durata: 12 };
   try { info = await inni.prepara(codice); } catch {}
   // l'inno parte con la cerimonia (rullo di timpani mentre i tappi salgono sul podio) e finisce poco prima di lei
@@ -928,7 +971,7 @@ $('apriCampionati').onclick = async () => {
 function tornaAlMenu() {
   if (P.fase === 'moviola') chiudiMoviola(true);
   P.tutorial = null; P.sfida = null; tutorial.chiudi();
-  chiudiAllenamento();
+  chiudiAllenamento(); togliOstacoli();
   try { amb.pubblico?.silenzio?.(false); amb.presentazione?.salta?.(); } catch {}
   P.fase = 'menu';
   regia.svuota();
@@ -1383,7 +1426,9 @@ function registraAllenamento(t, d) {
     testo = sc < 0.01 ? `🎯 Centrato! ${fmt(d)}` : `${fmt(d)} dal muro · ${d - b > 0 ? 'corto' : 'lungo'} di ${fmt(sc)}`;
     if (sc < 0.01) { try { suoni.spettacolo?.('perfetto', 0.6); } catch {} V.festa?.('perfetto'); }
   }
+  x.totale = (x.totale || 0) + 1;
   try { localStorage.setItem(CHIAVE_ALL, JSON.stringify(x)); } catch {}
+  if (x.totale >= 100) vinciTrofeo('allenamento');
   setTimeout(() => avviso(testo, 1600), 250);
   aggiornaHud();
 }
@@ -1521,6 +1566,7 @@ async function giocaAmici() {
   for (const [k, d] of Object.entries(ris.migliori || {})) if (d != null) st.migliori[k] = Math.min(st.migliori[k] ?? Infinity, d);
   avanzaAmici(st); salvaAmici();
   if (st.campione != null) {
+    vinciTrofeo('amici');
     const fin = st.turni[st.turni.length - 1][0];
     const sec = fin.a === st.campione ? fin.b : fin.a;
     const semi = st.turni.length >= 2 ? st.turni[st.turni.length - 2].map((m) => (m.v === m.a ? m.b : m.a)).filter((x) => x != null) : [];
@@ -1541,6 +1587,7 @@ function etichetteNovita() {
 }
 etichetteNovita();
 try { ST.vestiMenu($('menu')); } catch (e) { console.error(e); }
+try { if (tele.chiParla) ST.creaCabina($('gioco') || document.body, () => (P.fase === 'menu' ? 0 : tele.chiParla())); } catch (e) { console.error(e); }
 $('apriCarriera').onclick = () => carriera.apriPannello();
 // premio dei tornei: chiamato dalla cerimonia di fine torneo con il podio
 function premiaTorneo(podio) {
@@ -1551,6 +1598,18 @@ function premiaTorneo(podio) {
   else avviso(`+${{ 1: 3, 2: 2, 3: 1 }[mio.posto]} ⭐ in carriera`, 2500);
   disegnaScelteCampo(); etichetteNovita();
   return nuovi;
+}
+// premi (gioco-carriera.js TROFEI): solo per chi gioca sul telefono, fuori da tutorial e sfida
+const TROFEI_EVENTO = new Set(['perfetto', 'jackpot', 'cappotto', 'carambola', 'bocciata', 'dueSuDue']);
+function trofeiDaEventi(lista, g) {
+  if (!g || g.tipo !== 'umano' || g.remoto || P.tutorial) return;
+  for (const e of lista || []) if (TROFEI_EVENTO.has(e.tipo)) vinciTrofeo(e.tipo);
+}
+function vinciTrofeo(id) {
+  if (!carriera?.premiaTrofeo) return;
+  const r = carriera.premiaTrofeo(id); if (!r) return;
+  setTimeout(() => avviso(`🏆 Premio: ${r.trofeo.icona} ${r.trofeo.nome} +${r.trofeo.stelle} ⭐${r.nuovi.length ? `\nSbloccato: ${r.nuovi.map((x) => x.nome).join(', ')}!` : ''}`, 3200), 2600);
+  etichetteNovita();
 }
 function premiaTraguardo(e) {
   if (!e?.tipo) return [];
@@ -1700,12 +1759,14 @@ function ciclo() {
     let eventi;
     try { eventi = fis.passo(dt); } catch (e) { console.error(e); }
     suoni.eventi(eventi);
+    if (Array.isArray(eventi)) for (const x of eventi) if (x.tipo === 'urtoOstacolo') { try { amb.ostacoli?.colpita?.(x.ostacolo, x.intensita ?? 0.5, { x: x.x, z: x.z }); } catch {} }
     if (P.cronaca && Array.isArray(eventi)) {
       const id = P.attivo?.id;
       for (const x of eventi) {
         if (x.tipo === 'urtoTappi') P.cronaca.urti.push({ a: x.a, b: x.b, intensita: x.intensita ?? 0.5 });
         else if (x.tipo === 'urtoMuro' && x.id === id) P.cronaca.muro = true;
         else if (x.tipo === 'urtoSponda' && x.id === id && x.lato !== 'fondo') P.cronaca.sponde++;
+        else if (x.tipo === 'urtoOstacolo') P.cronaca.bottiglie = (P.cronaca.bottiglie || 0) + 1;
       }
     }
     V.eventi(eventi);
