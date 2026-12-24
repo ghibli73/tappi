@@ -169,7 +169,7 @@ export function creaCabina(contenitore, chiParla) {
   el.innerHTML = `<div class="tc t1">${faccia({ pelle: '#f1c27d', capelli: '#3b2414', giacca: '#c8221d', baffi: true })}<small>Telecronaca</small></div>
     <div class="tc t2">${faccia({ pelle: '#e0ac69', capelli: '#7a7a7a', giacca: '#0d4f7a', occhiali: true })}<small>Commento</small></div>`;
   const st = document.createElement('style');
-  st.textContent = `#cabina{position:fixed;left:8px;top:calc(max(10px,env(safe-area-inset-top)) + 150px);z-index:7;display:flex;gap:4px;pointer-events:none;
+  st.textContent = `#cabina{position:fixed;left:8px;top:calc(max(10px,env(safe-area-inset-top)) + 250px);z-index:7;display:flex;gap:4px;pointer-events:none;
     padding:6px 8px 4px;border-radius:14px;background:linear-gradient(#1d1a17e6,#2b2520e6);border:2px solid #c8a24a;box-shadow:0 4px 12px #0007;
     opacity:0;transform:translateX(-120%);transition:opacity .25s,transform .35s cubic-bezier(.2,1.3,.4,1)}
   #cabina.su{opacity:1;transform:none}

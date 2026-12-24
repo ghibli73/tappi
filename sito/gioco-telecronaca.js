@@ -151,7 +151,7 @@ function spalla(tipo, dopoMs, probabilita) {
     if (inCorso && ora < inCorso.fine - 250) return; // il telecronista sta ancora parlando di altro
     if (ora - ultimaSpalla < 4000) return;
     ultimaSpalla = ora;
-    suonaClip({ tipo }, false, k);
+    suonaClip({ tipo }, true, k); // 'true': il telecronista ha finito, la spalla non deve aspettare la pausa dei piccoli
   }, dopoMs);
 }
 
