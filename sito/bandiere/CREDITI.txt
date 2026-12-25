@@ -447,29 +447,112 @@ US-WY	Wyoming	Public domain — https://commons.wikimedia.org/wiki/File:Flag_of_
 
 Stemmi dei capoluoghi di provincia (file capoluoghi.webp, da Wikimedia Commons):
 
+IT-AG	Stemma di Agrigento	CC BY-SA 4.0 — autore:  — https://commons.wikimedia.org/wiki/File:Agrigento-stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-AL	Stemma di Alessandria	CC BY-SA 4.0 — autore: ashoppio — https://commons.wikimedia.org/wiki/File:Alessandria-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
 IT-AN	Stemma di Ancona	CC BY-SA 4.0 — autore: Ddurbmonnejg — https://commons.wikimedia.org/wiki/File:Ancona-Stemma.svg
+IT-AO	Stemma di Aosta	CC BY-SA 4.0 — autore: Facquis — https://commons.wikimedia.org/wiki/File:Coat_of_arms_of_Aosta.svg (copia da github.com/opendatasicilia/comuni-italiani)
 IT-AP	Stemma di Ascoli Piceno	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Ascoli_Piceno-Stemma.svg
 IT-AQ	Stemma di L'Aquila	CC BY-SA 4.0 — autore: Francesco Belletta — https://commons.wikimedia.org/wiki/File:L%27Aquila-Stemma.svg
+IT-AR	Stemma di Arezzo	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Arezzo-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-AT	Stemma di Asti	CC BY-SA 4.0 — autore: Facquis — https://commons.wikimedia.org/wiki/File:Coat_of_arms_of_Asti.svg (copia da github.com/opendatasicilia/comuni-italiani)
 IT-AV	Stemma di Avellino	CC BY-SA 4.0 — autore: Ketipmaig — https://commons.wikimedia.org/wiki/File:Avellino-Stemma.svg
 IT-BA	Stemma di Bari	CC BY-SA 3.0 — autore: F l a n k e r, Fale — https://commons.wikimedia.org/wiki/File:Bari-Stemma.svg
+IT-BG	Stemma di Bergamo	CC BY-SA 4.0 — autore:  — https://commons.wikimedia.org/wiki/File:Bergamo-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
 IT-BI	Stemma di Biella	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Biella-Stemma.svg
 IT-BL	Stemma di Belluno	CC BY-SA 4.0 — autore:  — https://commons.wikimedia.org/wiki/File:Belluno-Stemma.svg
+IT-BN	Stemma di Benevento	CC BY-SA 4.0 — autore: Ketipmaig — https://commons.wikimedia.org/wiki/File:Benevento-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
 IT-BO	Stemma di Bologna	CC0 — https://commons.wikimedia.org/wiki/File:Bologna-Stemma.svg
 IT-BR	Stemma di Brindisi	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Brindisi-Stemma.svg
 IT-BS	Stemma di Brescia	CC BY 4.0 — autore:  — https://commons.wikimedia.org/wiki/File:Brescia-Stemma.svg
+IT-BT	Stemma di Barletta	CC BY-SA 4.0 — autore: Ashoppio — https://commons.wikimedia.org/wiki/File:Barletta-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-BTA	Stemma di Andria	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Andria-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-BTT	Stemma di Trani	CC BY-SA 4.0 — autore:  — https://commons.wikimedia.org/wiki/File:Trani-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-BZ	Stemma di Bolzano	fonte: github.com/opendatasicilia/comuni-italiani (img/stemmi_cod_istat)
+IT-CA	Stemma di Cagliari	CC BY-SA 4.0 — autore: This vector image includes elements that have been taken or adapted from this file: — https://commons.wikimedia.org/wiki/File:Cagliari-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-CB	Stemma di Campobasso	CC BY-SA 4.0 — autore: Ddurbmonnejg — https://commons.wikimedia.org/wiki/File:Campobasso-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
 IT-CE	Stemma di Caserta	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Caserta-Stemma.svg
+IT-CH	Stemma di Chieti	CC BY-SA 4.0 — autore: Facquis — https://commons.wikimedia.org/wiki/File:Chieti-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-CL	Stemma di Caltanissetta	CC BY-SA 4.0 — autore:  — https://commons.wikimedia.org/wiki/File:Caltanissetta-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
 IT-CN	Stemma di Cuneo	CC BY-SA 4.0 — autore:  — https://commons.wikimedia.org/wiki/File:Cuneo-Stemma.svg
+IT-CO	Stemma di Como	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Como-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
 IT-CR	Stemma di Cremona	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Cremona-Stemma.svg
+IT-CS	Stemma di Cosenza	CC BY-SA 4.0 — autore:  — https://commons.wikimedia.org/wiki/File:Cosenza-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-CT	Stemma di Catania	CC0 — https://commons.wikimedia.org/wiki/File:Catania-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-CZ	Stemma di Catanzaro	CC BY-SA 4.0 — autore:  — https://commons.wikimedia.org/wiki/File:Coat_of_arms_of_Catanzaro.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-EN	Stemma di Enna	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Enna-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-FC	Stemma di Forlì	CC BY-SA 4.0 — autore:  — https://commons.wikimedia.org/wiki/File:Forl%C3%AC-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-FE	Stemma di Ferrara	CC BY-SA 3.0 — autore: F l a n k e r, crown by HansenBCN, Fale This W3C-unspecified vector image was created with Inkscape . — https://commons.wikimedia.org/wiki/File:Ferrara-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-FG	Stemma di Foggia	CC BY-SA 4.0 — autore: Ddurbmonnejg — https://commons.wikimedia.org/wiki/File:Foggia-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-FI	Stemma di Firenze	Attribution — autore: Drawing created by David Liuzzo — https://commons.wikimedia.org/wiki/File:Stemma_di_Firenze.svg (copia da github.com/opendatasicilia/comuni-italiani)
 IT-FM	Stemma di Fermo	CC BY-SA 4.0 — autore: ashoppio — https://commons.wikimedia.org/wiki/File:Fermo-Stemma.svg
 IT-FR	Stemma di Frosinone	CC BY-SA 4.0 — autore: ashoppio — https://commons.wikimedia.org/wiki/File:Frosinone-Stemma.svg
+IT-GE	Stemma di Genova	CC BY-SA 4.0 — autore: Genuensium praesidium — https://commons.wikimedia.org/wiki/File:Coat_of_arms_of_Genoa.svg (copia da github.com/opendatasicilia/comuni-italiani)
 IT-GO	Stemma di Gorizia	CC0 — https://commons.wikimedia.org/wiki/File:Gorizia-Stemma.svg
+IT-GR	Stemma di Grosseto	CC BY-SA 4.0 — autore:  — https://commons.wikimedia.org/wiki/File:Grosseto-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
 IT-IM	Stemma di Imperia	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Imperia-Stemma.svg
+IT-IS	Stemma di Isernia	CC BY-SA 4.0 — autore: Ddurbmonnejg — https://commons.wikimedia.org/wiki/File:Isernia-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
 IT-KR	Stemma di Crotone	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Crotone-Stemma.svg
 IT-LC	Stemma di Lecco	CC BY-SA 4.0 — autore: ashoppio — https://commons.wikimedia.org/wiki/File:Lecco-Stemma.svg
+IT-LE	Stemma di Lecce	CC BY-SA 4.0 — autore:  — https://commons.wikimedia.org/wiki/File:Lecce-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-LI	Stemma di Livorno	CC BY-SA 4.0 — autore: Leomonaci98 — https://commons.wikimedia.org/wiki/File:Livorno-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
 IT-LO	Stemma di Lodi	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Lodi-Stemma.svg
+IT-LT	Stemma di Latina	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Latina-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-LU	Stemma di Lucca	CC0 — https://commons.wikimedia.org/wiki/File:Lucca-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-MB	Stemma di Monza	CC0 — https://commons.wikimedia.org/wiki/File:Monza-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-MC	Stemma di Macerata	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Macerata-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-ME	Stemma di Messina	CC BY-SA 4.0 — autore:  — https://commons.wikimedia.org/wiki/File:Messina-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
 IT-MI	Stemma di Milano	CC BY-SA 3.0 — autore: F l a n k e r, FaleCrown and ornaments by F l a n k e r — https://commons.wikimedia.org/wiki/File:CoA_Citt%C3%A0_di_Milano.svg
+IT-MN	Stemma di Mantova	CC0 — https://commons.wikimedia.org/wiki/File:Mantova-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-MO	Stemma di Modena	CC BY-SA 4.0 — autore: Ddurbmonnejg — https://commons.wikimedia.org/wiki/File:Modena-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-MS	Stemma di Massa	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Massa-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-MT	Stemma di Matera	CC0 — https://commons.wikimedia.org/wiki/File:Matera-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-NA	Stemma di Napoli	CC BY-SA 3.0 — autore:  — https://commons.wikimedia.org/wiki/File:Napoli-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-NO	Stemma di Novara	CC0 — https://commons.wikimedia.org/wiki/File:Novara-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-NU	Stemma di Nuoro	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Nuoro-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-OR	Stemma di Oristano	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Oristano-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
 IT-PA	Stemma di Palermo	CC0 — https://commons.wikimedia.org/wiki/File:Palermo-Stemma.svg
+IT-PC	Stemma di Piacenza	CC BY-SA 4.0 — autore: Ketipmaig — https://commons.wikimedia.org/wiki/File:Piacenza-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-PD	Stemma di Padova	CC BY 4.0 — autore: Vajotwo — https://commons.wikimedia.org/wiki/File:Padova-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-PE	Stemma di Pescara	CC BY-SA 3.0 — autore:  — https://commons.wikimedia.org/wiki/File:Pescara-Stemma.png (copia da github.com/opendatasicilia/comuni-italiani)
+IT-PG	Stemma di Perugia	CC BY-SA 3.0 — autore:  — https://commons.wikimedia.org/wiki/File:Perugia-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-PI	Stemma di Pisa	CC0 — https://commons.wikimedia.org/wiki/File:Pisa-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-PN	Stemma di Pordenone	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Coat_of_arms_of_Pordenone.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-PO	Stemma di Prato	CC0 — https://commons.wikimedia.org/wiki/File:Prato-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-PR	Stemma di Parma	CC BY-SA 4.0 — autore: Josedar; Heralder (crown) — https://commons.wikimedia.org/wiki/File:Coat_of_arms_of_Parma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-PT	Stemma di Pistoia	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Pistoia-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-PU	Stemma di Pesaro	CC BY-SA 4.0 — autore:  — https://commons.wikimedia.org/wiki/File:Pesaro-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-PV	Stemma di Pavia	CC BY-SA 4.0 — autore: ashoppio — https://commons.wikimedia.org/wiki/File:Pavia-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-PZ	Stemma di Potenza	CC BY-SA 4.0 — autore:  — https://commons.wikimedia.org/wiki/File:Potenza-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-RA	Stemma di Ravenna	CC BY-SA 4.0 — autore: Ddurbmonnejg — https://commons.wikimedia.org/wiki/File:Ravenna-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-RC	Stemma di Reggio Calabria	CC BY-SA 4.0 — autore: Ddurbmonnejg — https://commons.wikimedia.org/wiki/File:Reggio_Calabria-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-RE	Stemma di Reggio Emilia	CC BY-SA 4.0 — autore: Ketipmaig — https://commons.wikimedia.org/wiki/File:Reggio_Emilia-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-RG	Stemma di Ragusa	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Ragusa-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-RI	Stemma di Rieti	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Rieti-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-RM	Stemma di Roma	CC BY-SA 4.0 — autore: Ddurbmonnejg — https://commons.wikimedia.org/wiki/File:Roma-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-RN	Stemma di Rimini	CC BY-SA 4.0 — autore:  — https://commons.wikimedia.org/wiki/File:Rimini-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-RO	Stemma di Rovigo	CC BY-SA 4.0 — autore:  — https://commons.wikimedia.org/wiki/File:Rovigo-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-SA	Stemma di Salerno	CC BY-SA 4.0 — autore:  — https://commons.wikimedia.org/wiki/File:Salerno-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-SI	Stemma di Siena	Public domain — https://commons.wikimedia.org/wiki/File:Stemma_di_Siena.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-SO	Stemma di Sondrio	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Sondrio-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
 IT-SP	Stemma di La Spezia	CC BY-SA 4.0 — autore: Ashoppio — https://commons.wikimedia.org/wiki/File:La_Spezia-Stemma.svg
 IT-SR	Stemma di Siracusa	CC BY-SA 4.0 — autore:  — https://commons.wikimedia.org/wiki/File:Siracusa-Stemma.svg
 IT-SS	Stemma di Sassari	CC BY-SA 4.0 — autore: Ddurbmonnejg — https://commons.wikimedia.org/wiki/File:Sassari-Stemma.svg
+IT-SU	Stemma di Carbonia	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Carbonia-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-SV	Stemma di Savona	CC BY-SA 4.0 — autore: Ashoppio — https://commons.wikimedia.org/wiki/File:Savona-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-TA	Stemma di Taranto	CC BY-SA 4.0 — autore: This vector image includes elements that have been taken or adapted from this file: — https://commons.wikimedia.org/wiki/File:Taranto-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-TE	Stemma di Teramo	CC BY-SA 4.0 — autore: Facquis — https://commons.wikimedia.org/wiki/File:Teramo-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-TN	Stemma di Trento	CC0 — https://commons.wikimedia.org/wiki/File:Trento-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-TO	Stemma di Torino	CC BY-SA 4.0 — autore:  — https://commons.wikimedia.org/wiki/File:Torino-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-TP	Stemma di Trapani	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Coat_of_arms_of_Trapani.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-TR	Stemma di Terni	CC BY-SA 4.0 — autore:  — https://commons.wikimedia.org/wiki/File:Terni-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-TS	Stemma di Trieste	CC0 — https://commons.wikimedia.org/wiki/File:Trieste-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-TV	Stemma di Treviso	CC BY-SA 4.0 — autore:  — https://commons.wikimedia.org/wiki/File:Treviso-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-UD	Stemma di Udine	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Udine-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-VA	Stemma di Varese	CC BY-SA 4.0 — autore: Original: Unknown Vector: Ashoppio — https://commons.wikimedia.org/wiki/File:Varese-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-VB	Stemma di Verbania	CC BY-SA 4.0 — autore: MostEpic — https://commons.wikimedia.org/wiki/File:Verbania-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
 IT-VC	Stemma di Vercelli	CC0 — https://commons.wikimedia.org/wiki/File:Vercelli-Stemma.svg
+IT-VE	Stemma di Venezia	CC BY-SA 4.0 — autore: ashoppio — https://commons.wikimedia.org/wiki/File:Venezia-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-VI	Stemma di Vicenza	CC BY-SA 4.0 — autore:  — https://commons.wikimedia.org/wiki/File:Vicenza-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-VR	Stemma di Verona	CC0 — https://commons.wikimedia.org/wiki/File:Verona-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-VT	Stemma di Viterbo	CC BY-SA 4.0 — autore:  — https://commons.wikimedia.org/wiki/File:Viterbo-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
+IT-VV	Stemma di Vibo Valentia	CC BY-SA 4.0 — autore: Ddurbmonnejg — https://commons.wikimedia.org/wiki/File:Vibo_Valentia-Stemma.svg (copia da github.com/opendatasicilia/comuni-italiani)
