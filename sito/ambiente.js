@@ -1060,9 +1060,87 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
     for (const o of ostacoli.values()) { gruppoOstacoli.remove(o.g); o.g.traverse((m) => { if (m.isMesh) { m.geometry !== geoTappoOst && m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); } }); }
     ostacoli.clear();
   }
+  function togliTutto() { togliOstacoli(); if (avvallamenti.length) impostaAvvallamenti([]); }
+  // tappo di spumante aperto (a fungo): sughero agglomerato in testa, gambo schiacciato, capsula di latta e gabbietta.
+  // Misure come SUGHERO_DEFAULT della fisica: testa Ø 30 mm, alto 40 mm (testa 16, gambo Ø 21), circa 7 g.
+  // Origine al centro della base (la capsula, il sughero sta in piedi sulla testa), Y in alto: posa() riceve x, y, z, rotX, rotY, rotZ
+  // direttamente da fis.statoOstacolo (y = quota della base, rotX/rotZ = inclinazione, rotY = rotazione su sé stesso).
+  const SUGHERO = { raggioTesta: 0.015, altezzaTesta: 0.016, raggioGambo: 0.0105, lunghezza: 0.040, massa: 0.007 };
+  let texSughero = null;
+  function trama() {
+    if (texSughero) return texSughero;
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const g = c.getContext('2d');
+    g.fillStyle = '#b07f4a'; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 2600; i++) { // granuli del sughero agglomerato
+      const v = Math.random(); g.fillStyle = v < 0.4 ? `rgba(120,80,40,${0.3 + Math.random() * 0.4})` : v < 0.8 ? `rgba(225,190,140,${0.3 + Math.random() * 0.4})` : 'rgba(70,45,20,0.6)';
+      g.beginPath(); g.ellipse(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 3, 1 + Math.random() * 2, Math.random() * 3, 0, Math.PI * 2); g.fill();
+    }
+    texSughero = new THREE.CanvasTexture(c); texSughero.colorSpace = THREE.SRGBColorSpace; texSughero.wrapS = texSughero.wrapT = THREE.RepeatWrapping;
+    return texSughero;
+  }
+  function creaSughero() {
+    const g = new THREE.Group(), S = SUGHERO, L = S.lunghezza, y0 = -L / 2;
+    const yT = y0 + L - S.altezzaTesta;
+    // profilo a fungo: gambo un po' svasato in fondo (si è riallargato), testa bombata
+    const prof = [[0, y0], [S.raggioGambo * 1.08, y0], [S.raggioGambo * 1.12, y0 + 0.003], [S.raggioGambo * 0.98, y0 + 0.012], [S.raggioGambo * 0.92, yT - 0.002],
+      [S.raggioTesta * 0.92, yT], [S.raggioTesta, yT + 0.004], [S.raggioTesta, yT + S.altezzaTesta * 0.7], [S.raggioTesta * 0.9, y0 + L - 0.001], [0, y0 + L]];
+    const matS = new THREE.MeshStandardMaterial({ map: trama(), roughness: 0.95, bumpMap: trama(), bumpScale: 0.6 });
+    const corpo = new THREE.Mesh(new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), 28), matS);
+    corpo.castShadow = true; corpo.receiveShadow = true; g.add(corpo);
+    // dischi di sughero naturale in fondo al gambo (le due rondelle più chiare)
+    const ron = new THREE.MeshStandardMaterial({ color: '#e0c08a', roughness: 0.9 });
+    for (const dy of [0.0015, 0.0055]) { const d = new THREE.Mesh(new THREE.CylinderGeometry(S.raggioGambo * 1.1, S.raggioGambo * 1.1, 0.0035, 24), ron); d.position.y = y0 + dy; g.add(d); }
+    // capsula di latta dorata sulla testa e gabbietta di filo (muselet)
+    const caps = new THREE.Mesh(new THREE.CylinderGeometry(S.raggioTesta * 0.88, S.raggioTesta * 0.9, 0.0012, 28), new THREE.MeshStandardMaterial({ color: '#d4af37', metalness: 0.85, roughness: 0.3 }));
+    caps.position.y = y0 + L + 0.0006; caps.castShadow = true; g.add(caps);
+    const filo = new THREE.MeshStandardMaterial({ color: '#c8ccd2', metalness: 0.9, roughness: 0.35 });
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+      const curva = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, y0 + L + 0.0013, 0),
+        new THREE.Vector3(Math.cos(a) * S.raggioTesta * 0.7, y0 + L + 0.0008, Math.sin(a) * S.raggioTesta * 0.7),
+        new THREE.Vector3(Math.cos(a) * S.raggioTesta * 1.02, yT + S.altezzaTesta * 0.5, Math.sin(a) * S.raggioTesta * 1.02),
+        new THREE.Vector3(Math.cos(a) * S.raggioGambo * 1.05, yT - 0.004, Math.sin(a) * S.raggioGambo * 1.05)]);
+      const w = new THREE.Mesh(new THREE.TubeGeometry(curva, 12, 0.00045, 5), filo); w.castShadow = true; g.add(w);
+    }
+    const anello = new THREE.Mesh(new THREE.TorusGeometry(S.raggioGambo * 1.04, 0.0006, 5, 24).rotateX(Math.PI / 2), filo);
+    anello.position.y = yT - 0.004; g.add(anello);
+    // origine alla base, come per la fisica: il sughero sta in piedi sulla testa (capsula sul piano), Y verso l'alto
+    const esterno = new THREE.Group();
+    g.rotation.x = Math.PI; g.position.y = L / 2 + 0.0012;
+    esterno.add(g);
+    return esterno;
+  }
+
+  // avvallamenti: conche nel piano (disegnate nella texture della tavola, la tavola si rigenera quando cambiano)
+  let avvallamenti = [];
+  function impostaAvvallamenti(lista) {
+    const nuovi = lista.map((a) => ({ x: a.x ?? 0, z: a.z ?? 1.5, raggio: a.raggio ?? 0.08, raggioX: a.raggioX ?? a.raggio ?? 0.08, raggioZ: a.raggioZ ?? a.raggio ?? 0.08, profondita: a.profondita ?? 0.002, id: a.id }));
+    if (JSON.stringify(nuovi) === JSON.stringify(avvallamenti)) return;
+    avvallamenti = nuovi;
+    impostaLegno(legnoAttuale.id, semeLegno);
+  }
+  const categoriaDi = (o) => o.categoria ?? (o.tipo === 'sughero' ? 'sughero' : o.tipo === 'avvallamento' ? 'avvallamento' : 'bottiglia');
+
   function impostaOstacoli(lista = []) {
     togliOstacoli();
-    lista.slice(0, OST.max).forEach((o, i) => {
+    lista = lista.slice(0, OST.max);
+    impostaAvvallamenti(lista.filter((o) => categoriaDi(o) === 'avvallamento'));
+    lista.forEach((o, i) => {
+      const cat = categoriaDi(o);
+      if (cat === 'avvallamento') return;
+      if (cat === 'sughero') {
+        const g = creaSughero();
+        g.userData.tipo = 'sughero'; g.userData.categoria = 'sughero';
+        g.userData.misure = { raggio: SUGHERO.raggioTesta, raggioTesta: SUGHERO.raggioTesta, raggioGambo: SUGHERO.raggioGambo, lunghezza: SUGHERO.lunghezza, massa: o.massa ?? SUGHERO.massa };
+        // in piedi sulla testa, come lo mette la fisica (poi la posa arriva da fis.statoOstacolo via posa())
+        g.rotation.set(0, (i * 1.3) % 1, 0);
+        g.position.set(o.x ?? 0, o.y ?? 0, o.z ?? 1.5);
+        gruppoOstacoli.add(g);
+        ostacoli.set(o.id ?? i, { g, t: 9, a: 0, dir: 0, rotY: 0, mobile: true });
+        return;
+      }
       let tipo = o.tipo;
       if (tipo === 'caso') tipo = ORDINE_OST[Math.floor(Math.random() * ORDINE_OST.length)];
       if (!TIPI_OST[tipo]) tipo = 'birra33'; // anche 'bottiglia'
@@ -1073,12 +1151,21 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
       g.rotation.y = ((i * 0.37) % 0.6) - 0.3; // etichetta verso la zona di lancio, un po' girata
       g.position.set(o.x ?? 0, 0, o.z ?? 1.5);
       gruppoOstacoli.add(g);
+      g.userData.categoria = 'bottiglia';
       ostacoli.set(o.id ?? i, { g, t: 9, a: 0, dir: 0, rotY: g.rotation.y });
     });
-    return [...ostacoli.keys()];
+    return [...ostacoli.keys(), ...avvallamenti.map((a, k) => a.id ?? `avvallamento${k}`)];
+  }
+  /** Posa di un ostacolo mobile (sughero) dalla fisica: { x, y, z, rotX, rotY, rotZ } oppure { quaternion: {x,y,z,w} }. */
+  function posaOstacolo(id, p = {}) {
+    const o = ostacoli.get(id); if (!o) return;
+    if (p.x !== undefined) o.g.position.set(p.x, p.y ?? o.g.position.y, p.z ?? o.g.position.z);
+    if (p.quaternion) o.g.quaternion.set(p.quaternion.x, p.quaternion.y, p.quaternion.z, p.quaternion.w);
+    else if (p.rotX !== undefined || p.rotY !== undefined || p.rotZ !== undefined) o.g.rotation.set(p.rotX ?? o.g.rotation.x, p.rotY ?? o.g.rotation.y, p.rotZ ?? o.g.rotation.z);
+    if (p.visibile !== undefined) o.g.visible = !!p.visibile;
   }
   function colpitaOstacolo(id, intensita = 0.5, da) {
-    const o = ostacoli.get(id); if (!o) return;
+    const o = ostacoli.get(id); if (!o || o.mobile) return;
     // forma della fisica: colpita(id, { spinta m/s (~0,01-0,06), direzione {x,z} }); oppure intensita 0..1 e {x,z} del tappo
     let k = intensita, dir = null;
     if (intensita && typeof intensita === 'object') {
@@ -1091,7 +1178,7 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
   }
   function aggiornaOstacoli(dt) {
     for (const o of ostacoli.values()) {
-      if (o.t > 3) continue;
+      if (o.t > 3 || o.mobile) continue;
       o.t += dt;
       const ang = o.a * Math.exp(-o.t * 3.2) * Math.sin(o.t * 22);
       o.g.rotation.set(Math.cos(o.dir) * ang, o.rotY, -Math.sin(o.dir) * ang);
@@ -1471,7 +1558,7 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
     legnoAttuale = legnoDaId(id);
     const vecchia = tavola;
     semeLegno = seme;
-    tavola = generaTavola(PISTA, legnoAttuale, seme, { qualita });
+    tavola = generaTavola(PISTA, legnoAttuale, seme, { qualita, avvallamenti });
     preparaTex(tavola.mappa); preparaTex(tavola.rilievo);
     piano.material.map = tavola.mappa;
     piano.material.bumpMap = tavola.rilievo;
@@ -1782,8 +1869,11 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
     get inMovimento() { return inMovimento(); },
     /** Bottiglie-ostacolo: imposta([{ id, x, z }]) (max 3), togli(), colpita(id, intensita 0..1, {x,z} del tappo). */
     ostacoli: {
-      imposta: impostaOstacoli, togli: togliOstacoli, colpita: colpitaOstacolo,
-      get lista() { return [...ostacoli.entries()].map(([id, o]) => ({ id, tipo: o.g.userData.tipo, x: o.g.position.x, z: o.g.position.z, ...o.g.userData.misure })); },
+      imposta: impostaOstacoli, togli: togliTutto, colpita: colpitaOstacolo, posa: posaOstacolo,
+      categorie: [{ id: 'bottiglia', nome: 'Bottiglia' }, { id: 'sughero', nome: 'Tappo di spumante' }, { id: 'avvallamento', nome: 'Avvallamento' }],
+      sughero: { ...SUGHERO },
+      get avvallamenti() { return avvallamenti.map((a) => ({ ...a })); },
+      get lista() { return [...ostacoli.entries()].map(([id, o]) => ({ id, categoria: o.g.userData.categoria, tipo: o.g.userData.tipo, x: o.g.position.x, y: o.g.position.y, z: o.g.position.z, ...o.g.userData.misure })); },
       /** [{ id, nome, marchio, raggio, altezza (m), massa (kg) }], stessi id di TIPI_BOTTIGLIA in fisica.js */
       tipi: Object.entries(TIPI_OST).map(([id, t]) => ({ id, nome: t.nome, marchio: t.marchio.nome, raggio: t.raggio, altezza: t.altezza, massa: t.massa })),
       raggio: OST.raggio, altezza: OST.altezza, max: OST.max,
@@ -1819,6 +1909,7 @@ function costruisci(scene, PISTA, ELASTICO, { camera, renderer, ombre, decorazio
         nodi: tavola.nodi.map((n) => ({ ...n })),
         zone: tavola.zone.map((n) => ({ ...n })),
         scanalature: tavola.scanalature.map((n) => ({ ...n })),
+        avvallamenti: avvallamenti.map((a) => ({ ...a })),
       };
     },
     distruggi,

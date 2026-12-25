@@ -106,7 +106,7 @@ export const materiale = legno;
 
 const idSuperficie = P => P.materiale ?? P.legno;
 // Materiale degli eventi sonori su tavola e sponde: 'metallo-legno', 'metallo-rame', ...
-const suonoTavola = P => `metallo-${legno(idSuperficie(P)).suono}`;
+const suonoTavola = (P, t) => `${t?.ostacolo ? 'sughero' : 'metallo'}-${legno(idSuperficie(P)).suono}`;
 const restSponde = P => P.restituzioneSponde ?? legno(idSuperficie(P)).restituzioneSponde;
 
 // Bottiglie-ostacolo: al massimo 3. Bottiglia di birra da 33 cl: Ø 60 mm, alta 23 cm (come ambiente.js, amb.ostacoli.raggio), ~200 g vuota.
@@ -128,11 +128,58 @@ export const TIPI_BOTTIGLIA = Object.freeze([
 ]);
 export function tipoBottiglia(tipo) { return TIPI_BOTTIGLIA.find(b => b.tipo === tipo) ?? null; }
 
+// Tappo di spumante in sughero, già stappato (a fungo), appoggiato in piedi sulla testa:
+// testa Ø 30 mm, alto 40 mm, 8 g (3,5 volte il tappo corona). È MOBILE: colpito scivola e gira.
+// Sughero su legno: attrito alto (0,45); acciaio su sughero: urto molto smorzato (0,3).
+export const SUGHERO_DEFAULT = Object.freeze({ categoria: 'sughero', tipo: 'spumante', raggio: 0.015, altezza: 0.040,
+  massa: 0.008, attrito: 0.45, restituzione: 0.3 });
+// Avvallamento: catino dolce nel piano (profilo liscio), fermo. Raggio 6–15 cm, profondo 1–3 mm.
+export const AVVALLAMENTO_DEFAULT = Object.freeze({ categoria: 'avvallamento', raggio: 0.10, profondita: 0.002 });
+export const CATEGORIE_OSTACOLO = Object.freeze(['bottiglia', 'sughero', 'avvallamento']);
+
+function categoriaDi(o) {
+  if (o.categoria) return o.categoria;
+  if (o.tipo === 'sughero' || o.tipo === 'spumante') return 'sughero';
+  if (o.tipo === 'avvallamento' || o.tipo === 'buca') return 'avvallamento';
+  return 'bottiglia';
+}
+
+// Una sola lista di oggetti (max 3 in tutto): bottiglie, sugheri, avvallamenti.
 function normalizzaOstacoli(lista) {
   const l = (lista || []).filter(o => o && o.attivo !== false);
   if (l.length > MAX_OSTACOLI) throw new Error(`Al massimo ${MAX_OSTACOLI} ostacoli (ricevuti ${l.length})`);
-  // precedenza: misure passate (dall'ambiente) > tipo del catalogo > default
-  return l.map((o, i) => ({ ...BOTTIGLIA_DEFAULT, ...(tipoBottiglia(o.tipo) || {}), ...o, id: o.id ?? `bottiglia${i + 1}` }));
+  // precedenza: misure passate (dall'ambiente/gameplay) > tipo del catalogo > default
+  return l.map((o, i) => {
+    const c = categoriaDi(o);
+    const base = c === 'sughero' ? SUGHERO_DEFAULT : c === 'avvallamento' ? AVVALLAMENTO_DEFAULT
+      : { ...BOTTIGLIA_DEFAULT, ...(tipoBottiglia(o.tipo) || {}) };
+    return { ...base, ...o, categoria: c, id: o.id ?? `${c}${i + 1}` };
+  });
+}
+const bottiglie = P => (P.ostacoli || []).filter(o => categoriaDi(o) === 'bottiglia');
+// avvallamenti: quelli della lista oggetti più quelli della tavola (amb.irregolarita.avvallamenti), senza doppioni per id
+const avvallamenti = P => {
+  const l = (P.ostacoli || []).filter(o => categoriaDi(o) === 'avvallamento');
+  const ids = new Set(l.map(o => o.id));
+  for (const a of P.avvallamenti || []) if (a.id == null || !ids.has(a.id)) l.push(a);
+  return l;
+};
+// un corpo "neutro" (sughero, o neutro: true dei bot) si muove come un tappo ma non conta nei punti
+const neutro = t => !!(t.ostacolo || t.neutro);
+
+// I sugheri sono corpi mobili in mondo.tappi (ostacolo: true, id = id dell'ostacolo).
+// Crea quelli che mancano (anche in un mondo dei bot che ha solo copiato pista.ostacoli) e toglie quelli in più.
+export function sincronizzaMobili(mondo) {
+  const sug = (mondo.pista.ostacoli || []).filter(o => categoriaDi(o) === 'sughero');
+  const ids = new Set(sug.map(o => o.id));
+  mondo.tappi = mondo.tappi.filter(t => !t.ostacolo || ids.has(t.id));
+  for (const o of sug) {
+    if (mondo.tappi.some(t => t.id === o.id)) continue;
+    const c = { ...SUGHERO_DEFAULT, ...o };
+    const t = aggiungiTappo(mondo, { id: o.id, x: o.x, z: o.z, raggio: c.raggio, massa: c.massa, attrito: c.attrito,
+      restituzione: c.restituzione, altezza: c.altezza, ostacolo: true, tipo: c.tipo, stato: 'fermo' });
+    t.y = altezzaTavola(mondo.pista, t.x, t.z, t.raggio);
+  }
 }
 
 // Valori di default delle irregolarità, se ambiente.js non li indica.
@@ -178,6 +225,10 @@ export function altezzaTavola(pista, x, z, raggio = PARAMETRI_DEFAULT.tappo.ragg
     const q = qEllisse(zn, x, z);
     if (q < 1) h += (zn.rilievo ?? difetto(zn).rilievo) * (1 - q) * (1 - q);
   }
+  for (const a of avvallamenti(pista)) {
+    const q = qEllisse(a, x, z);
+    if (q < 1) h -= (a.profondita ?? AVVALLAMENTO_DEFAULT.profondita) * (1 - q) * (1 - q);
+  }
   for (const s of pista.scanalature || []) {
     const lon = s.tipo === 'longitudinale';
     const u = lon ? x - s.x : z - s.z;          // distanza trasversale dalla scanalatura
@@ -201,7 +252,7 @@ export function pendenzaTavola(pista, x, z, raggio) {
   };
 }
 
-const haIrregolarita = P => (P.nodi?.length || P.zone?.length || P.scanalature?.length) > 0;
+const haIrregolarita = P => (P.nodi?.length || P.zone?.length || P.scanalature?.length || avvallamenti(P).length) > 0;
 
 // Scanalature attraversate dal bordo anteriore del tappo fra due posizioni.
 function scanalatureAttraversate(P, t, x0, z0, x1, z1) {
@@ -271,7 +322,7 @@ export function clonaMondo(mondo) {
   return {
     ...mondo,
     pista: { ...mondo.pista, nodi: (mondo.pista.nodi || []).map(n => ({ ...n })),
-      zone: (mondo.pista.zone || []).map(n => ({ ...n })), scanalature: (mondo.pista.scanalature || []).map(n => ({ ...n })),
+      zone: (mondo.pista.zone || []).map(n => ({ ...n })), avvallamenti: (mondo.pista.avvallamenti || []).map(n => ({ ...n })), scanalature: (mondo.pista.scanalature || []).map(n => ({ ...n })),
       ostacoli: (mondo.pista.ostacoli || []).map(n => ({ ...n })) },
     elastico: { ...mondo.elastico },
     simulazione: { ...mondo.simulazione },
@@ -334,6 +385,7 @@ export function statoElastico(mondo, idTappo, tiro) {
 
 // Mette il tappo sulla linea di lancio e gli dà la velocità. Restituisce il tiro normalizzato.
 export function lancia(mondo, idTappo, tiro) {
+  sincronizzaMobili(mondo);
   const t = trovaTappo(mondo, idTappo);
   const n = normalizzaTiro(mondo, t, tiro);
   const v = velocitaLancio(mondo, t, n.forza, n.durezza);
@@ -436,10 +488,10 @@ export function passo(mondo, dt = mondo.simulazione.dt) {
     if (t.stato !== 'inMovimento') continue;
     if (P.sponde === 'rimbalzo') {
       if (t.x > metaL - t.raggio && t.vx > 0) {
-        eventi.push({ tipo: 'urtoSponda', id: t.id, lato: 'destra', velocita: t.vx, intensita: intensita(t.vx), materiale: suonoTavola(P) });
+        eventi.push({ tipo: 'urtoSponda', id: t.id, lato: 'destra', velocita: t.vx, intensita: intensita(t.vx), materiale: suonoTavola(P, t) });
         t.x = metaL - t.raggio; t.vx = -t.vx * restSponde(P);
       } else if (t.x < -metaL + t.raggio && t.vx < 0) {
-        eventi.push({ tipo: 'urtoSponda', id: t.id, lato: 'sinistra', velocita: -t.vx, intensita: intensita(t.vx), materiale: suonoTavola(P) });
+        eventi.push({ tipo: 'urtoSponda', id: t.id, lato: 'sinistra', velocita: -t.vx, intensita: intensita(t.vx), materiale: suonoTavola(P, t) });
         t.x = -metaL + t.raggio; t.vx = -t.vx * restSponde(P);
       }
     } else if (Math.abs(t.x) > metaL) {
@@ -449,18 +501,18 @@ export function passo(mondo, dt = mondo.simulazione.dt) {
     }
     const zMin = (P.zFondo ?? -Infinity) + t.raggio;
     if (t.z < zMin && t.vz < 0) {
-      eventi.push({ tipo: 'urtoSponda', id: t.id, lato: 'fondo', velocita: -t.vz, intensita: intensita(t.vz), materiale: suonoTavola(P) });
+      eventi.push({ tipo: 'urtoSponda', id: t.id, lato: 'fondo', velocita: -t.vz, intensita: intensita(t.vz), materiale: suonoTavola(P, t) });
       t.z = zMin; t.vz = -t.vz * restSponde(P);
     }
     const zMax = P.lunghezza - t.raggio;
     if (t.z > zMax && t.vz > 0) {
-      eventi.push({ tipo: 'urtoMuro', id: t.id, velocita: t.vz, intensita: intensita(t.vz), materiale: `metallo-${P.materialeMuro}` });
+      eventi.push({ tipo: 'urtoMuro', id: t.id, velocita: t.vz, intensita: intensita(t.vz), materiale: `${t.ostacolo ? 'sughero' : 'metallo'}-${P.materialeMuro}` });
       t.z = zMax; t.vz = -t.vz * restituzioneMuro(P, t.vz);
     }
   }
 
-  // 2b. bottiglie-ostacolo (cilindri fermi di vetro)
-  for (const o of P.ostacoli || []) {
+  // 2b. bottiglie-ostacolo (cilindri fermi di vetro); le urtano tappi e sugheri
+  for (const o of bottiglie(P)) {
     for (const t of mondo.tappi) {
       if (t.stato !== 'inMovimento') continue;
       const ro = o.raggio ?? BOTTIGLIA_DEFAULT.raggio;
@@ -480,12 +532,13 @@ export function passo(mondo, dt = mondo.simulazione.dt) {
       t.vz += -(1 + e) * vn * nz - dvt * tz;
       t.omega += dvt / t.raggio;
       const mB = o.massa ?? BOTTIGLIA_DEFAULT.massa;
-      eventi.push({ tipo: 'urtoOstacolo', a: t.id, id: t.id, ostacolo: o.id, velocita: -vn, intensita: intensita(vn, 3.5),
+      eventi.push({ tipo: 'urtoOstacolo', categoria: 'bottiglia', a: t.id, id: t.id, ostacolo: o.id, daOstacolo: neutro(t),
+        velocita: -vn, intensita: intensita(vn, 3.5),
         striscio: Math.abs(vt), spinta: (t.massa * (1 + e) * -vn) / mB, direzione: { x: -nx, z: -nz },
         tipoBottiglia: o.tipo, raggioBottiglia: ro, altezzaBottiglia: o.altezza ?? null, massaBottiglia: mB,
         // tono: 1 = bottiglia da 33 cl; < 1 più grave (più grande/pesante), > 1 più acuto
         tono: Math.sqrt(BOTTIGLIA_DEFAULT.massa / mB) * (BOTTIGLIA_DEFAULT.raggio / ro),
-        materiale: 'metallo-vetro', x: t.x, z: t.z });
+        materiale: `${t.ostacolo ? 'sughero' : 'metallo'}-vetro`, x: t.x, z: t.z });
     }
   }
 
@@ -515,7 +568,20 @@ export function passo(mondo, dt = mondo.simulazione.dt) {
       const tang = (b.vx - a.vx) * -nz + (b.vz - a.vz) * nx;
       a.omega += tang / a.raggio * 0.1; b.omega -= tang / b.raggio * 0.1;
       for (const t of [a, b]) if (Math.hypot(t.vx, t.vz) > S.velocitaArresto) t.stato = 'inMovimento';
-      eventi.push({ tipo: 'urtoTappi', a: a.id, b: b.id, impulso: J, velocita: -vrel, intensita: intensita(vrel), materiale: 'metallo-metallo', x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 });
+      const xm = (a.x + b.x) / 2, zm = (a.z + b.z) / 2;
+      if (a.ostacolo || b.ostacolo) {
+        // tappo (o sughero) contro sughero: colpo sordo; spinta = velocità presa dal sughero
+        const [tap, sug] = b.ostacolo && !a.ostacolo ? [a, b] : [b.ostacolo ? a : b, b.ostacolo ? b : a];
+        const vs = Math.hypot(sug.vx, sug.vz);
+        eventi.push({ tipo: 'urtoOstacolo', categoria: 'sughero', a: tap.id, id: tap.id, ostacolo: sug.id, daOstacolo: !!tap.ostacolo,
+          velocita: -vrel, intensita: intensita(vrel, 3), impulso: J, spinta: vs,
+          direzione: vs ? { x: sug.vx / vs, z: sug.vz / vs } : { x: 0, z: 0 },
+          // tono: 1 = sughero da spumante standard (8 g); i sugheri più grandi suonano più gravi
+          tono: Math.sqrt(SUGHERO_DEFAULT.massa / sug.massa),
+          materiale: tap.ostacolo ? 'sughero-sughero' : 'metallo-sughero', x: xm, z: zm });
+      } else {
+        eventi.push({ tipo: 'urtoTappi', a: a.id, b: b.id, impulso: J, velocita: -vrel, intensita: intensita(vrel), materiale: 'metallo-metallo', x: xm, z: zm });
+      }
     }
   }
 
@@ -563,13 +629,14 @@ export function istantanea(mondo) {
 // Infinity per un tappo non in pista (in attesa o fuori).
 export function distanzaDalMuro(mondo, tappoOId) {
   const t = typeof tappoOId === 'string' ? trovaTappo(mondo, tappoOId) : tappoOId;
-  if (!inPista(t) || t.z < 0) return Infinity;
+  if (!inPista(t) || t.z < 0 || neutro(t)) return Infinity;
   return Math.max(0, mondo.pista.lunghezza - (t.z + t.raggio));
 }
 
 // Tappi in pista ordinati dal più vicino al muro: [{ id, distanza, ...campi extra del tappo }]
 export function classificaDistanze(mondo) {
   return mondo.tappi
+    .filter(t => !neutro(t))
     .map(t => ({ ...t, distanza: distanzaDalMuro(mondo, t) }))
     .sort((a, b) => a.distanza - b.distanza || (a.id < b.id ? -1 : 1));
 }
@@ -606,19 +673,22 @@ export function forzaPerDistanza(mondo, tappo, distanza = 0, durezza) {
 // prima della linea di lancio (z < 0) è fuori.
 const copiaLista = l => (l || []).map(e => ({ ...e }));
 
-export function creaFisica({ zMuro = 3, larghezza = 0.6, sponde = 'rimbalzo', legno: essenza, materiale: mat, nodi, zone, scanalature, ostacoli, ...altro } = {}) {
+export function creaFisica({ zMuro = 3, larghezza = 0.6, sponde = 'rimbalzo', legno: essenza, materiale: mat, nodi, zone, scanalature, ostacoli, avvallamenti: avv, ...altro } = {}) {
   const pista = { ...(altro.pista || {}), lunghezza: zMuro, larghezza, sponde };
   if (essenza ?? mat) pista.legno = essenza ?? mat;
   if (ostacoli) pista.ostacoli = normalizzaOstacoli(ostacoli);
+  const conSugheri = !!ostacoli;
   if (nodi) pista.nodi = copiaLista(nodi);
   if (zone) pista.zone = copiaLista(zone);
   if (scanalature) pista.scanalature = copiaLista(scanalature);
+  if (avv) pista.avvallamenti = copiaLista(avv);
   const mondo = creaMondo({ ...altro, pista });
+  if (conSugheri) sincronizzaMobili(mondo);
   let accumulo = 0;
   const marcaFuoriSeCorti = eventi => {
     for (const e of eventi) if (e.tipo === 'fermo') {
       const t = trovaTappo(mondo, e.id);
-      if (t.z < 0) { t.stato = 'fuori'; e.fuori = true; }
+      if (t.z < 0 && !neutro(t)) { t.stato = 'fuori'; e.fuori = true; }
     }
     return eventi;
   };
@@ -641,19 +711,45 @@ export function creaFisica({ zMuro = 3, larghezza = 0.6, sponde = 'rimbalzo', le
     legni: LEGNI,
     materiali: MATERIALI,
     // Bottiglie-ostacolo (max 3). Tutti i metodi ritornano la lista attuale.
+    // Oggetti in pista (max 3 in tutto): { id, categoria: 'bottiglia'|'sughero'|'avvallamento', tipo?, x, z, ... }
     aggiungiOstacolo(id, dati = {}) {
       const altri = mondo.pista.ostacoli.filter(o => o.id !== id);
       mondo.pista.ostacoli = normalizzaOstacoli([...altri, { ...dati, id }]);
+      mondo.tappi = mondo.tappi.filter(t => !(t.ostacolo && t.id === id));
+      sincronizzaMobili(mondo);
       return this.ostacoli();
     },
-    rimuoviOstacolo(id) { mondo.pista.ostacoli = mondo.pista.ostacoli.filter(o => o.id !== id); return this.ostacoli(); },
-    togliOstacoli() { mondo.pista.ostacoli = []; return []; },
-    impostaOstacoli(lista) { mondo.pista.ostacoli = normalizzaOstacoli(lista); return this.ostacoli(); },
-    ostacoli() { return mondo.pista.ostacoli.map(o => ({ ...o })); },
+    rimuoviOstacolo(id) { mondo.pista.ostacoli = mondo.pista.ostacoli.filter(o => o.id !== id); sincronizzaMobili(mondo); return this.ostacoli(); },
+    togliOstacoli() { mondo.pista.ostacoli = []; sincronizzaMobili(mondo); return []; },
+    impostaOstacoli(lista) {
+      mondo.pista.ostacoli = normalizzaOstacoli(lista);
+      mondo.tappi = mondo.tappi.filter(t => !t.ostacolo);
+      sincronizzaMobili(mondo);
+      return this.ostacoli();
+    },
+    // Lista attuale; per i sugheri x e z sono la posizione di adesso (dove sono stati spinti).
+    ostacoli() {
+      return mondo.pista.ostacoli.map(o => {
+        const c = mondo.tappi.find(t => t.ostacolo && t.id === o.id);
+        return c ? { ...o, x: c.x, z: c.z, xIniziale: o.x, zIniziale: o.z } : { ...o };
+      });
+    },
+    // Posa di un oggetto per la grafica (il sughero si muove; bottiglie e avvallamenti sono fermi).
+    statoOstacolo(id) {
+      const o = mondo.pista.ostacoli.find(q => q.id === id);
+      if (!o) return null;
+      const c = mondo.tappi.find(t => t.ostacolo && t.id === id);
+      if (!c) return { x: o.x, y: 0, z: o.z, rotX: 0, rotY: 0, rotZ: 0, fermo: true, categoria: o.categoria };
+      return { x: c.x, y: c.y, z: c.z, rotX: c.inclX || 0, rotY: c.rotazione, rotZ: c.inclZ || 0, fermo: c.stato !== 'inMovimento',
+        inAria: !!c.inAria, categoria: 'sughero' };
+    },
+    // Rimette i sugheri dove erano stati messi (ad es. a inizio partita o manche, se il gameplay lo vuole).
+    ripristinaOstacoli() { mondo.tappi = mondo.tappi.filter(t => !t.ostacolo); sincronizzaMobili(mondo); return this.ostacoli(); },
     // Cambia la tavola (essenza e irregolarità di amb.irregolarita), ad es. dopo amb.impostaLegno.
-    impostaTavola({ legno: essenza, materiale: mat, nodi, zone, scanalature, ostacoli } = {}) {
+    impostaTavola({ legno: essenza, materiale: mat, nodi, zone, scanalature, ostacoli, avvallamenti: avv } = {}) {
+      if (avv) mondo.pista.avvallamenti = copiaLista(avv);
       if (essenza ?? mat) mondo.pista.legno = essenza ?? mat;
-      if (ostacoli) mondo.pista.ostacoli = normalizzaOstacoli(ostacoli);
+      if (ostacoli) { mondo.pista.ostacoli = normalizzaOstacoli(ostacoli); mondo.tappi = mondo.tappi.filter(t => !t.ostacolo); sincronizzaMobili(mondo); }
       if (nodi) mondo.pista.nodi = copiaLista(nodi);
       if (zone) mondo.pista.zone = copiaLista(zone);
       if (scanalature) mondo.pista.scanalature = copiaLista(scanalature);
@@ -671,7 +767,7 @@ export function creaFisica({ zMuro = 3, larghezza = 0.6, sponde = 'rimbalzo', le
       // un evento continuo per frame per ogni tappo che scivola sulla tavola (fruscio metallo su legno)
       for (const t of mondo.tappi) if (t.stato === 'inMovimento') {
         const v = Math.hypot(t.vx, t.vz);
-        eventi.push({ tipo: 'scivolamento', id: t.id, velocita: v, intensita: intensita(v, 6), materiale: suonoTavola(mondo.pista), x: t.x, z: t.z });
+        eventi.push({ tipo: 'scivolamento', id: t.id, velocita: v, intensita: intensita(v, 6), materiale: suonoTavola(mondo.pista, t), ostacolo: !!t.ostacolo, x: t.x, z: t.z });
       }
       return eventi;
     },
@@ -684,7 +780,7 @@ export function creaFisica({ zMuro = 3, larghezza = 0.6, sponde = 'rimbalzo', le
         distanza: t.stato === 'fuori' ? null : (distanzaDalMuro(mondo, t) === Infinity ? null : distanzaDalMuro(mondo, t)) };
     },
     tuttiFermi() { return !inMovimento(mondo); },
-    svuota() { mondo.tappi = []; mondo.tempo = 0; accumulo = 0; },
+    svuota() { mondo.tappi = mondo.tappi.filter(t => t.ostacolo); mondo.tempo = 0; accumulo = 0; }, // i sugheri restano dove sono
     distanza(id) { const d = distanzaDalMuro(mondo, id); return d === Infinity ? null : d; },
     classifica() { return classificaDistanze(mondo).map(t => ({ id: t.id, distanza: t.distanza === Infinity ? null : t.distanza })); },
     // Prova un tiro senza toccare la partita (per i bot). Applica le stesse regole di "fuori".

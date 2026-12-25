@@ -103,6 +103,15 @@ export function urtoVetro(intensita = 0.5, tonoB = 1) {
     }
   }
 }
+/** Tappo di latta contro tappo di spumante in sughero: "toc" sordo e leggero, poco metallo, niente risonanza. */
+export function urtoSughero(intensita = 0.5, tonoS = 1) {
+  if (!pronto()) return;
+  const t = ctx.currentTime + 0.003, k = Math.max(0.05, Math.min(1, intensita)), v = Math.pow(k, 1.2);
+  const ts = Math.max(0.6, Math.min(1.6, tonoS));
+  tono({ t, f0: (520 + 120 * k) * ts, f1: 300 * ts, dur: 0.035, vol: 0.22 * v });
+  burst({ t, dur: 0.025, tipo: 'bandpass', freq: 1400 * ts, q: 0.9, vol: 0.35 * v });
+  metallo(t, 0.08 * v, 0.015, 3000); // il bordo del tappo, appena
+}
 export function urtoLegno(intensita = 0.5) {
   if (!pronto()) return;
   const t = ctx.currentTime, v = 0.15 + 0.85 * intensita;
@@ -227,7 +236,7 @@ export function eventi(lista) {
       const i = Math.max(0, Math.min(1, e.intensita ?? 0.5));
       if (e.tipo === 'scivolamento') scivolamento(e.id, i, e.velocita);
       else if (urti < 4 && e.tipo === 'urtoTappi') { urtoTappi(i); urti++; }
-      else if (urti < 4 && e.tipo === 'urtoOstacolo') { urtoVetro(i, e.tono ?? 1); urti++; }
+      else if (urti < 4 && e.tipo === 'urtoOstacolo') { if (e.categoria === 'sughero') urtoSughero(i, e.tono ?? 1); else if (e.categoria !== 'avvallamento') urtoVetro(i, e.tono ?? 1); urti++; }
       else if (urti < 4 && e.tipo === 'urtoMuro' && !/legno/.test(e.materiale ?? '')) { urtoGomma(i); urti++; }
       else if (urti < 4 && (e.tipo === 'urtoMuro' || e.tipo === 'urtoSponda')) { urtoLegno(i); urti++; }
       else if (e.tipo === 'fuori') caduta();

@@ -32,7 +32,7 @@ const GIUNTA_PROFONDITA = 0.001;
 /**
  * @returns {{ mappa, rilievo, ruvidita, nodi, zone, scanalature }}
  */
-export function generaTavola(PISTA, legno, seme = 7, { qualita = 'media' } = {}) {
+export function generaTavola(PISTA, legno, seme = 7, { qualita = 'media', avvallamenti = [] } = {}) {
   const bassa = qualita === 'bassa', alta = qualita === 'alta';
   const zMin = PISTA.zInizio, zMax = PISTA.zMuro, L = zMax - zMin, larg = PISTA.larghezza;
   const H = bassa ? 2048 : 4096;                       // ≤ 4096: limite sicuro sui telefoni
@@ -309,6 +309,37 @@ export function generaTavola(PISTA, legno, seme = 7, { qualita = 'media' } = {})
     g.fillRect(lato === 0 ? 0 : W - 22 * sc, 0, 22 * sc, H);
   }
   if (!speciale) { g.fillStyle = 'rgba(50,28,8,0.1)'; g.fillRect(0, zy(0), W, H - zy(0)); }
+
+  // --- avvallamenti: conche leggere (1-3 mm) consumate nel piano ---------------------
+  // Colore: legno più chiaro e opaco al centro (consumato), il bordo verso la luce (sole da +x, davanti) un filo
+  // più scuro e quello opposto più chiaro, come con la luce radente; rilievo: conca morbida; ruvidità: più liscia.
+  for (const a of avvallamenti) {
+    // profilo (1−q)² come in fisica: il gradiente del rilievo lo segue con tre tappe
+    const x = xp(a.x), y = zy(a.z), rx = (a.raggioX ?? a.raggio) * pxM, ry = (a.raggioZ ?? a.raggio) * pyM, k = Math.min(1, (a.profondita ?? 0.002) / 0.003);
+    g.save(); g.translate(x, y); g.scale(1, ry / rx);
+    const gc = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+    gc.addColorStop(0, `rgba(255,246,225,${0.16 * k})`); gc.addColorStop(0.55, `rgba(255,246,225,${0.08 * k})`); gc.addColorStop(1, 'rgba(255,246,225,0)');
+    g.fillStyle = gc; g.beginPath(); g.arc(0, 0, rx, 0, Math.PI * 2); g.fill();
+    // ombra morbida sul lato verso la luce (la parete interna che non la vede) e riflesso sul lato opposto
+    const go = g.createRadialGradient(rx * 0.35, 0, rx * 0.2, rx * 0.2, 0, rx);
+    go.addColorStop(0, 'rgba(60,35,15,0)'); go.addColorStop(0.7, `rgba(60,35,15,${0.22 * k})`); go.addColorStop(1, 'rgba(60,35,15,0)');
+    g.fillStyle = go; g.beginPath(); g.arc(0, 0, rx, 0, Math.PI * 2); g.fill();
+    const gl = g.createRadialGradient(-rx * 0.35, 0, rx * 0.2, -rx * 0.2, 0, rx);
+    gl.addColorStop(0, 'rgba(255,250,235,0)'); gl.addColorStop(0.72, `rgba(255,250,235,${0.18 * k})`); gl.addColorStop(1, 'rgba(255,250,235,0)');
+    g.fillStyle = gl; g.beginPath(); g.arc(0, 0, rx, 0, Math.PI * 2); g.fill();
+    // venature consumate: qualche graffio circolare lasciato dai tappi che ci girano dentro
+    for (let i = 0; i < 6; i++) { g.strokeStyle = `rgba(255,245,225,${0.08 + r() * 0.08})`; g.lineWidth = 0.8; g.beginPath(); g.arc(0, 0, rx * (0.3 + r() * 0.5), r() * 6, r() * 6 + 1.5); g.stroke(); }
+    g.restore();
+    b.save(); b.translate(x, y); b.scale(1, ry / rx);
+    const gb = b.createRadialGradient(0, 0, 0, 0, 0, rx);
+    const dz = Math.round(60 * k);
+    for (const [q0, h] of [[0, 1], [0.3, 0.83], [0.5, 0.56], [0.7, 0.26], [0.85, 0.08], [1, 0]]) { const v = Math.round(128 - dz * h); gb.addColorStop(q0, `rgba(${v},${v},${v},${h > 0 ? 1 : 0})`); }
+    b.fillStyle = gb; b.beginPath(); b.arc(0, 0, rx, 0, Math.PI * 2); b.fill(); b.restore();
+    q.save(); q.translate(x, y); q.scale(1, ry / rx);
+    const gq = q.createRadialGradient(0, 0, 0, 0, 0, rx);
+    gq.addColorStop(0, 'rgba(105,105,105,0.7)'); gq.addColorStop(1, 'rgba(105,105,105,0)');
+    q.fillStyle = gq; q.beginPath(); q.arc(0, 0, rx, 0, Math.PI * 2); q.fill(); q.restore();
+  }
 
   // --- fughe e giunte (sopra a tutto: sono incise) -------------------------------
   const fugaPx = Math.max(1.5, (legno.fuga ?? FUGA_LARGHEZZA) * pxM);

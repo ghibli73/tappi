@@ -469,30 +469,80 @@ function pulisciPista() {
   document.querySelectorAll('.etichetta').forEach((e) => e.remove());
 }
 
-// ---------------------------------------------------------------- ostacoli (bottiglie, da 0 a 3, scelta nel menu)
-// Posizioni nuove a ogni mano, fra 0,8 m dalla linea di lancio e 0,7 m dal muro, distanti fra loro almeno 25 cm.
-// Fisica: fis.impostaOstacoli; disegno: amb.ostacoli.imposta. Non in rete, nei tornei, nel tutorial e nella sfida.
-const CHIAVE_OSTACOLI = 'tappi-ostacoli';
+// ---------------------------------------------------------------- ostacoli (fino a 3 oggetti a mano, scelta nel menu)
+// Richiesta della persona: bottiglie, leggeri avvallamenti nel legno e tappi di spumante in sughero (mobili),
+// tutto in scala, al massimo 3 oggetti. Posizioni nuove a ogni mano, fra la linea di lancio e il muro, mai sovrapposti.
+// Fisica: fis.impostaOstacoli(lista); disegno: amb.ostacoli.imposta(lista); il sughero si muove: posa a ogni passo.
+// Anche nei tornei se il torneo li prevede (config.ostacoli 0–3); mai in rete, nel tutorial e nella sfida.
+const CHIAVE_OSTACOLI = 'tappi-ostacoli', CHIAVE_TIPI_OST = 'tappi-ostacoli-tipi';
 let sceltaOstacoli = (() => { try { return Number(localStorage.getItem(CHIAVE_OSTACOLI)) || 0; } catch { return 0; } })();
+let sceltaTipiOst = (() => { try { return localStorage.getItem(CHIAVE_TIPI_OST) || 'misti'; } catch { return 'misti'; } })();
 $('ostacoliSel').value = String(sceltaOstacoli);
-$('ostacoliSel').onchange = (e) => { sceltaOstacoli = Number(e.target.value) || 0; try { localStorage.setItem(CHIAVE_OSTACOLI, String(sceltaOstacoli)); } catch {} };
+$('ostacoliSel').onchange = (e) => { sceltaOstacoli = Number(e.target.value) || 0; try { localStorage.setItem(CHIAVE_OSTACOLI, String(sceltaOstacoli)); } catch {} aggiornaTipiOst(); };
+function categorieOstacoli() {
+  // le categorie che ambiente (disegno) e fisica (urti) sanno gestire; la bottiglia c'è sempre
+  const c = amb.ostacoli?.categorie;
+  const ids = Array.isArray(c) ? c.map((x) => x.id ?? x) : ['bottiglia'];
+  return ids.filter((id) => id === 'bottiglia' || (id === 'sughero' ? typeof fis.statoOstacolo === 'function' : id === 'avvallamento'));
+}
+function aggiornaTipiOst() {
+  const sel = $('ostacoliTipi'); if (!sel) return;
+  const cat = categorieOstacoli();
+  for (const o of sel.options) o.hidden = o.value !== 'misti' && !cat.includes(o.value);
+  if (sel.selectedOptions[0]?.hidden) sel.value = 'misti';
+  $('campoOstacoliTipi').hidden = cat.length < 2 || !sceltaOstacoli;
+}
+if ($('ostacoliTipi')) {
+  $('ostacoliTipi').value = sceltaTipiOst;
+  $('ostacoliTipi').onchange = (e) => { sceltaTipiOst = e.target.value; try { localStorage.setItem(CHIAVE_TIPI_OST, sceltaTipiOst); } catch {} };
+  aggiornaTipiOst();
+}
+const caso = (a, b) => a + Math.random() * (b - a);
 function preparaOstacoli() {
-  const n = P.rete || P.torneo || P.tutorial || P.sfida ? 0 : Math.max(0, Math.min(3, sceltaOstacoli));
-  const lista = [];
-  for (let k = 0; lista.length < n && k < 200; k++) {
-    // tipi di bottiglia (birra, cola…) se l'ambiente li offre: misure dall'ambiente, così urto e disegno coincidono
-    const tipi = amb.ostacoli?.tipi;
-    const tipo = Array.isArray(tipi) && tipi.length ? (tipi[Math.floor(Math.random() * tipi.length)].id ?? tipi[0]) : 'bottiglia';
-    const mis = (Array.isArray(tipi) && tipi.find?.((x) => x.id === tipo)) || {};
-    const o = { id: `bottiglia${lista.length + 1}`, tipo, raggio: mis.raggio ?? amb.ostacoli?.raggio ?? 0.030, ...(mis.altezza ? { altezza: mis.altezza } : {}), ...(mis.massa ? { massa: mis.massa } : {}), x: (Math.random() * 2 - 1) * Math.min(0.2, larghezza / 2 - 0.08), z: 0.8 + Math.random() * (zMuro - 1.5) };
-    if (lista.every((q) => Math.hypot(q.x - o.x, q.z - o.z) > 0.25)) lista.push(o);
+  const nT = P.torneo ? (P.torneo.config?.ostacoli === 'caso' ? Math.floor(Math.random() * 4) : Number(P.torneo.config?.ostacoli) || 0) : sceltaOstacoli;
+  const n = P.rete || P.tutorial || P.sfida ? 0 : Math.max(0, Math.min(3, nT));
+  const cat = categorieOstacoli();
+  const scelte = P.torneo || sceltaTipiOst === 'misti' || !cat.includes(sceltaTipiOst) ? cat : [sceltaTipiOst];
+  const tipi = amb.ostacoli?.tipi; // tipi di bottiglia (birra, cola…): misure dall'ambiente, così urto e disegno coincidono
+  const conta = {}, lista = [];
+  const xMax = Math.min(0.2, larghezza / 2 - 0.08);
+  // gli avvallamenti sono segni del legno: restano gli stessi per tutta la partita (e la tavola si ridisegna una volta sola)
+  if (P.avvallamenti?.partita === P.id) for (const o of P.avvallamenti.lista) if (lista.length < n && scelte.includes('avvallamento')) { lista.push(o); conta.avvallamento = (conta.avvallamento || 0) + 1; }
+  const avvFissi = P.avvallamenti?.partita === P.id;
+  for (let k = 0; lista.length < n && k < 300; k++) {
+    const categoria = scelte[Math.floor(Math.random() * scelte.length)];
+    if (categoria === 'avvallamento' && avvFissi) continue;
+    let o;
+    if (categoria === 'avvallamento') {
+      const raggio = caso(0.06, 0.13);
+      o = { categoria, tipo: 'avvallamento', raggio, profondita: caso(0.001, 0.0025), x: caso(-1, 1) * Math.max(0, larghezza / 2 - raggio - 0.04), z: caso(0.6, zMuro - 0.35) };
+    } else if (categoria === 'sughero') {
+      o = { categoria, tipo: 'sughero', x: caso(-1, 1) * xMax, z: caso(0.8, zMuro - 0.5) };
+    } else {
+      const tipo = Array.isArray(tipi) && tipi.length ? (tipi[Math.floor(Math.random() * tipi.length)].id ?? tipi[0]) : 'bottiglia';
+      const mis = (Array.isArray(tipi) && tipi.find?.((x) => x.id === tipo)) || {};
+      o = { categoria: 'bottiglia', tipo, raggio: mis.raggio ?? amb.ostacoli?.raggio ?? 0.030, ...(mis.altezza ? { altezza: mis.altezza } : {}), ...(mis.massa ? { massa: mis.massa } : {}), x: caso(-1, 1) * xMax, z: caso(0.8, zMuro - 0.7) };
+    }
+    const r = (q) => (q.categoria === 'avvallamento' ? q.raggio : 0.04);
+    if (lista.every((q) => Math.hypot(q.x - o.x, q.z - o.z) > r(q) + r(o) + 0.15)) {
+      conta[o.categoria] = (conta[o.categoria] || 0) + 1;
+      o.id = `${o.categoria === 'bottiglia' ? 'bottiglia' : o.categoria}${conta[o.categoria]}`;
+      lista.push(o);
+    }
   }
+  if (!avvFissi) P.avvallamenti = { partita: P.id, lista: lista.filter((o) => o.categoria === 'avvallamento') };
   P.ostacoli = lista;
+  P.mobili = lista.filter((o) => o.categoria === 'sughero');
   try { fis.impostaOstacoli ? fis.impostaOstacoli(lista) : null; } catch (e) { console.error(e); }
   try { lista.length ? amb.ostacoli?.imposta?.(lista) : amb.ostacoli?.togli?.(); } catch (e) { console.error(e); }
 }
+// a ogni passo: i sugheri mobili seguono la fisica
+function posaMobili() {
+  if (!P.mobili?.length || !amb.ostacoli?.posa) return;
+  for (const o of P.mobili) { const st = fis.statoOstacolo?.(o.id); if (st) { try { amb.ostacoli.posa(o.id, st); } catch {} } }
+}
 function togliOstacoli() {
-  P.ostacoli = [];
+  P.ostacoli = []; P.mobili = [];
   try { fis.togliOstacoli?.(); } catch {}
   try { amb.ostacoli?.togli?.(); } catch {}
 }
@@ -1848,6 +1898,7 @@ function ciclo(ora = performance.now()) {
       t.mesh.position.set(s.x, s.y ?? 0, s.z);
       t.mesh.rotation.set(s.rotX ?? 0, s.rotY ?? 0, s.rotZ ?? 0);
     }
+    posaMobili();
     if (P.fase === 'volo') moviola.registra(dt, P.tappi);
     if (P.fase === 'volo' && P.cronaca && P.attivo?.mesh) P.cronaca.maxZ = Math.max(P.cronaca.maxZ, P.attivo.mesh.position.z);
     if (P.fase === 'volo') {

@@ -131,12 +131,13 @@ const DUREZZA_STD = 3;
 const tremore = (durezza) => 1 + 0.12 * ((durezza ?? DUREZZA_STD) - DUREZZA_STD);
 const ID_MIO = '__bot__';
 const CAMPI_FISICI = ['raggio', 'massa', 'attrito', 'restituzione', 'altezza'];
-const CAMPI_TAVOLA = ['ostacoli', 'bottiglie', 'superficie', 'materiale', 'campo'];
+const CAMPI_TAVOLA = ['ostacoli', 'bottiglie', 'superficie', 'materiale', 'campo', 'avvallamenti', 'buche'];
 
 // Ostacoli fissi della tavola (le bottiglie), come cerchi { x, z, raggio } nel piano.
 function ostacoliFissi(pista) {
   return [...(pista.ostacoli || []), ...(pista.bottiglie || [])]
-    .filter((o) => o && o.attivo !== false && Number.isFinite(o.x) && Number.isFinite(o.z));
+    .filter((o) => o && o.attivo !== false && Number.isFinite(o.x) && Number.isFinite(o.z)
+      && o.categoria !== 'avvallamento'); // l'avvallamento non blocca la via: lo vede la simulazione
 }
 
 // La via di un tiro dalla linea di lancio fino a zFino è libera da tappi fermi e ostacoli?
@@ -147,7 +148,7 @@ function viaLibera(mondo, angolo, zFino = mondo.pista.lunghezza) {
     ...mondo.tappi.filter((t) => t.id !== ID_MIO && t.stato === 'fermo' && t.z > 0).map((t) => ({ x: t.x, z: t.z, raggio: t.raggio })),
     // raggio della bottiglia: il suo, se no quello del tipo nel catalogo di fisica.js, se no 3 cm
     ...ostacoliFissi(mondo.pista).map((o) => ({ x: o.x, z: o.z,
-      raggio: o.raggio ?? F.tipoBottiglia?.(o.tipo)?.raggio ?? 0.03 })),
+      raggio: o.raggio ?? (o.categoria === 'sughero' ? 0.015 : F.tipoBottiglia?.(o.tipo)?.raggio ?? 0.03) })),
   ];
   return cerchi.every((c) => {
     const proj = c.x * ux + c.z * uz;
@@ -184,6 +185,12 @@ function costruisciMondo(sit) {
     if (dati.raggio == null) dati.raggio = raggioStd;
     F.aggiungiTappo(mondo, dati);
   }
+  // oggetti mobili neutri (tappi di spumante in sughero…): si muovono se colpiti ma non fanno punti
+  for (const o of [...(sit.mobili || []), ...(sit.sugheri || [])]) {
+    if (o.fuori) continue;
+    const { id, x, z, ...resto } = o;
+    F.aggiungiTappo(mondo, { ...resto, id: `mobile:${id ?? mondo.tappi.length}`, x, z, stato: 'fermo', neutro: true });
+  }
   const mio = { id: ID_MIO, x: 0, z: -1, mio: true };
   for (const c of CAMPI_FISICI) if (sit.mioTappo?.[c] != null) mio[c] = sit.mioTappo[c];
   F.aggiungiTappo(mondo, mio);
@@ -201,6 +208,7 @@ function prova(mondo, tiro, id = ID_MIO) {
     if (e.tipo === 'urtoTappi') urti = true;
   }
   for (const t of r.mondo.tappi) {
+    if (t.neutro) continue;
     const d = t.z < 0 ? Infinity : F.distanzaDalMuro(r.mondo, t);
     if (t.id === id) { distanzaTiro = d; pos = t; }
     if (t.mio) { dMiei.push(d); if (d < mio) { mio = d; migliore = t; } }
@@ -443,7 +451,8 @@ export function creaBot(livelloId = 4, opzioni = {}) {
     // la stima analitica conosce solo il legno: chi sa calcolare misura con una prova (bisezione)
     // quanto nodi, usura e scanalature cambiano la forza, e applica la correzione a tutte le idee
     // (anche superfici speciali e bottiglie: la prova si fa su una via libera)
-    const irregolare = ['nodi', 'zone', 'scanalature'].some((k) => mondo.pista[k]?.length)
+    const irregolare = ['nodi', 'zone', 'scanalature', 'avvallamenti', 'buche'].some((k) => mondo.pista[k]?.length)
+      || mondo.tappi.some((t) => t.neutro)
       || conOstacoli || ['superficie', 'materiale', 'campo'].some((k) => mondo.pista[k] != null);
     let fattoreTavola = 1;
     if (p.prove > 0 && irregolare) {
@@ -475,7 +484,7 @@ export function creaBot(livelloId = 4, opzioni = {}) {
     // così chi tira dopo non riesce a bocciarlo.
     if (p.bocciate && pesoGuardia > 0) {
       const miei = mondo.tappi.filter((t) => t.id !== ID_MIO && t.mio && t.stato === 'fermo' && t.z > 0);
-      const loro = mondo.tappi.filter((t) => t.id !== ID_MIO && !t.mio && t.stato === 'fermo' && t.z > 0);
+      const loro = mondo.tappi.filter((t) => t.id !== ID_MIO && !t.mio && !t.neutro && t.stato === 'fermo' && t.z > 0);
       const dist = (t) => F.distanzaDalMuro(mondo, t);
       const best = miei.sort((a, b) => dist(a) - dist(b))[0];
       if (best && dist(best) < Math.min(Infinity, ...loro.map(dist))) {
@@ -492,7 +501,7 @@ export function creaBot(livelloId = 4, opzioni = {}) {
     // BOCCIATA: colpire il miglior tappo avversario e, se va bene, prenderne il posto.
     if (p.bocciate) {
       const avversari = mondo.tappi
-        .filter((t) => t.id !== ID_MIO && !t.mio && t.stato === 'fermo' && t.z > 0)
+        .filter((t) => t.id !== ID_MIO && !t.mio && !t.neutro && t.stato === 'fermo' && t.z > 0)
         .map((t) => ({ t, d: F.distanzaDalMuro(mondo, t) }))
         .sort((a, b) => a.d - b.d)
         .slice(0, 2);

@@ -304,6 +304,10 @@ export function idLivelloBot(n) {
 }
 export const livelloDaForza = (f) => Math.max(1, Math.min(NUMERO_LIVELLI, 1 + Math.floor(f * NUMERO_LIVELLI)));
 const DIFFICOLTA = { facile: -0.18, normale: 0, difficile: 0.15 };
+/** Ostacoli in pista nelle partite del torneo (al massimo 3 a partita, regola della persona). */
+export const OSTACOLI_TORNEO = Object.freeze([
+  { id: 'no', nome: 'Nessuno' }, { id: '1', nome: '1 a partita' }, { id: '2', nome: '2 a partita' }, { id: '3', nome: '3 a partita' },
+  { id: 'caso', nome: 'A caso (0–3)' }, { id: 'crescenti', nome: 'Crescono verso la finale (0→3)' }]);
 export const DIFFICOLTA_TORNEO = Object.freeze([
   { id: 'facile', nome: 'Avversari morbidi' }, { id: 'normale', nome: 'Normale' }, { id: 'difficile', nome: 'Avversari tosti' }]);
 
@@ -377,13 +381,16 @@ export const puntiTappo = (d) => (d == null ? 0 : PUNTEGGIO.fasce.find(([m]) => 
  * Partita simulata con le regole del gioco: mani da 5 tappi a testa (gli urti fra tappi non sono simulati),
  * punti a fasce, vince chi arriva prima a 11. extra = mani giocate oltre la prima (solo informativo).
  */
-export function simulaPartita(forzaA, forzaB, r = Math.random, lanci = LANCI_PER_PARTITA) {
+export function simulaPartita(forzaA, forzaB, r = Math.random, lanci = LANCI_PER_PARTITA, ostacoli = 0) {
   const punti = [0, 0], migliori = [null, null];
   const min = (a, b) => (a == null ? b : b == null ? a : Math.min(a, b));
   let mani = 0;
   for (; mani < 60; mani++) {
     for (const [k, f] of [[0, forzaA], [1, forzaB]]) for (let i = 0; i < lanci; i++) {
-      const d = lancioSimulato(f, r); migliori[k] = min(migliori[k], d); punti[k] += puntiTappo(d);
+      let d = lancioSimulato(f, r);
+      // ogni ostacolo devia un tiro su 25: il tappo finisce più lontano, a volte fuori
+      for (let o = 0; o < ostacoli && d != null; o++) if (r() < 0.04) d = r() < 0.3 ? null : Math.min(3, d * Math.exp(Math.abs(gauss(r))));
+      migliori[k] = min(migliori[k], d); punti[k] += puntiTappo(d);
     }
     if (Math.max(...punti) >= PUNTEGGIO.obiettivo && punti[0] !== punti[1]) break;
   }
@@ -533,7 +540,7 @@ export function creaTorneo(o = {}) {
 
   const t = new Torneo({
     versione: 3, set: setId, id: o.id ?? `t${Date.now().toString(36)}${(contatore++).toString(36)}`, formato, nome: titolo,
-    continente, difficolta: o.difficolta ?? 'normale', andataRitorno: !!o.andataRitorno, creato: new Date().toISOString(),
+    continente, difficolta: o.difficolta ?? 'normale', ostacoli: OSTACOLI_TORNEO.some((x) => x.id === o.ostacoli) ? o.ostacoli : 'no', andataRitorno: !!o.andataRitorno, creato: new Date().toISOString(),
     seme, rng: st.s, squadre, umani, fasi: [], piano: pianoTorneo(formato, scelti.length, { stile: fmt.piano }), finito: false, podio: null,
   }, { storico });
   t._costruisciFase(0, scelti);
@@ -682,7 +689,7 @@ export class Torneo {
     const { r, fine } = this._r();
     const [a, b] = [this.d.squadre[p.casa], this.d.squadre[p.ospite]];
     const fz = (x) => (!x.umano ? x.forza : this.storico ? forzaDaPunteggio(this.storico.persona(x.giocatore).punteggio) : 0.5);
-    const ris = simulaPartita(fz(a), fz(b), r);
+    const ris = simulaPartita(fz(a), fz(b), r, LANCI_PER_PARTITA, this.ostacoliPartita(p));
     fine();
     return this._salvaRisultato(p, { ...ris, simulata: true });
   }
@@ -823,7 +830,23 @@ export class Torneo {
     const f = this.d.fasi[p.fase];
     const g = (c) => { const s = this.d.squadre[c]; return { stato: c, nomeStato: s.nome, nome: s.umano ? s.giocatore : s.nome, tipo: s.umano ? 'umano' : 'bot', set: setDi(c) ?? this.d.set ?? 'stati', livello: s.umano ? null : s.livello, livelloBot: s.umano ? null : idLivelloBot(s.livello) }; };
     return { torneoId: this.d.id, partitaId: p.id, titolo: this.titoloPartita(p), torneo: this.d.nome, fase: f.nome,
-      eliminazioneDiretta: f.tipo === 'eliminazione', giocatori: [g(p.casa), g(p.ospite)], contesto: this.contestoPartita(p) };
+      eliminazioneDiretta: f.tipo === 'eliminazione', giocatori: [g(p.casa), g(p.ospite)], contesto: this.contestoPartita(p),
+      ostacoli: this.ostacoliPartita(p) };  // numero 0–3: gli oggetti li sceglie il gameplay
+  }
+
+  /** Quanti ostacoli nella partita (0–3), sempre uguale per la stessa partita (dal seme del torneo). */
+  ostacoliPartita(p) {
+    const modo = this.d.ostacoli ?? 'no', h = (k) => hash(`${this.d.seme}:ost:${p.id}:${k}`);
+    let n = 0;
+    if (/^[123]$/.test(modo)) n = +modo;
+    else if (modo === 'caso') n = Math.min(3, Math.floor(h('n') * 4));
+    else if (modo === 'crescenti') {
+      // dalla prima fase alla finale: 0 → 3
+      const f = this.d.fasi[p.fase], tot = this.d.piano.length;
+      const passo = f.tipo === 'eliminazione' ? (p.turno + 1) / f.turni.length : (p.giornata / Math.max(1, f.giornate || 1)) * 0.5;
+      n = Math.min(3, Math.round(3 * ((p.fase + passo) / tot)));
+    }
+    return n;
   }
 
   /** Numeri dei due contendenti per il commento d'apertura (classifica, serie, punti...). */
