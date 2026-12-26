@@ -150,9 +150,12 @@ function preparaTavola() {
   // in rete la tavola (legno e seme) la decide chi ha creato la stanza: uguale sui due telefoni
   const fissa = P.rete?.config?.tavola;
   const liberi = LEGNI.filter((l) => libero('legno', l.id));
+  const ct = P.torneo?.config;
+  const semeT = ct?.arena === 'caso' && Number.isFinite(Number(ct.semeArena)) ? Math.abs(Math.floor(Number(ct.semeArena))) : null;
   const id = fissa?.legno && LEGNI.some((l) => l.id === fissa.legno) ? fissa.legno
+    : semeT != null && liberi.length ? liberi[Math.floor(semeT / 7) % liberi.length].id // nei tornei anche la tavola cambia a ogni partita
     : liberi.some((l) => l.id === sceltaLegno) ? sceltaLegno : (liberi.length ? liberi : LEGNI)[Math.floor(Math.random() * (liberi.length || LEGNI.length))].id;
-  try { amb.impostaLegno?.(id, fissa?.seme ?? 1 + Math.floor(Math.random() * 9999)); } catch (e) { console.error(e); }
+  try { amb.impostaLegno?.(id, fissa?.seme ?? (semeT != null ? 1 + (semeT % 9999) : 1 + Math.floor(Math.random() * 9999))); } catch (e) { console.error(e); }
   tavola.legno = id; tavola.nodi = amb.nodi || [];
   const irr = amb.irregolarita;
   tavola.oggetto = irr ? { legno: id, ...irr } : { legno: id, nodi: tavola.nodi };
@@ -174,7 +177,9 @@ function scegliArena() {
   if (!arenaValida(id) && c && c.arena === 'caso') {
     // richiesta della persona: nei tornei un campo a caso a ogni partita, fra quelli sbloccati;
     // col seme della partita, così riaprendola il campo resta lo stesso
-    const tutte = (amb.arene || []).filter((a) => arenaValida(a.id)), l = tutte.filter((a) => libero('arena', a.id)), x = l.length ? l : tutte;
+    // tutti i campi, anche quelli non ancora sbloccati in carriera: nei tornei si gioca "in trasferta"
+    // (con solo i campi sbloccati, all'inizio della carriera usciva sempre lo stesso: segnalato dalla persona)
+    const x = (amb.arene || []).filter((a) => arenaValida(a.id));
     if (x.length) id = x[Math.abs(Math.floor(Number(c.semeArena) || 0)) % x.length].id;
     if (!(Number.isFinite(Number(c.semeArena)))) id = arenaACaso();
   }
