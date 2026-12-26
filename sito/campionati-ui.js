@@ -2,7 +2,7 @@
 // Usa campionati.js per le regole. Le partite delle persone le gioca gioco.js tramite opz.giocaPartita.
 // Interfaccia: docs/campionati.md.
 import {
-  DIFFICOLTA_TORNEO, OSTACOLI_TORNEO, creaTorneo, nomeStato, pianoTorneo, ArchivioTornei,
+  DIFFICOLTA_TORNEO, OSTACOLI_TORNEO, CAMPI_TORNEO, creaTorneo, nomeStato, pianoTorneo, ArchivioTornei,
   StoricoStati, impostaLivelliBot, idLivelloBot, LANCI_PER_PARTITA, nomeTurno,
   registraSetTornei, elencoSetTornei, setTornei, elementiDi, setDi,
 } from './campionati.js';
@@ -209,7 +209,7 @@ export function apriCampionati(contenitore, opz = {}) {
   let pref = {}; try { pref = JSON.parse(localStorage.getItem(CHIAVE_PREF)) || {}; } catch {}
   const nuovo = {
     set: opz.set ?? pref.set ?? 'stati', formato: pref.formato ?? 'campionato', area: pref.area ?? 'tutto', andataRitorno: !!pref.andataRitorno,
-    difficolta: pref.difficolta ?? 'normale', ostacoli: pref.ostacoli ?? 'no', squadre: pref.squadre ?? 16, squadreCamp: pref.squadreCamp ?? 10,
+    difficolta: pref.difficolta ?? 'normale', ostacoli: pref.ostacoli ?? 'no', campo: pref.campo ?? 'caso', squadre: pref.squadre ?? 16, squadreCamp: pref.squadreCamp ?? 10,
     persone: (opz.persone?.length ? opz.persone : pref.persone?.length ? pref.persone : [{ nome: 'Tu', stato: 'IT' }]).slice(0, 4).map((p) => ({ nome: p.nome ?? '', stato: p.stato ?? 'IT' })),
   };
   const radice = document.createElement('div'); radice.className = 'cmp'; contenitore.append(radice);
@@ -301,6 +301,7 @@ export function apriCampionati(contenitore, opz = {}) {
       ${f === 'campionato' ? `<label class="campo" style="display:flex;align-items:center;gap:10px"><input type="checkbox" data-k="andataRitorno" ${nuovo.andataRitorno ? 'checked' : ''} style="width:24px;height:24px"> <span>Andata e ritorno (${2 * (n - 1 + (n % 2))} giornate)</span></label>` : ''}
       <label class="campo"><span>Avversari</span><select data-k="difficolta">${opt(DIFFICOLTA_TORNEO, nuovo.difficolta)}</select></label>
       <label class="campo"><span>Ostacoli in pista (bottiglie, sugheri, avvallamenti)</span><select data-k="ostacoli">${opt(OSTACOLI_TORNEO, nuovo.ostacoli)}</select></label>
+      <label class="campo"><span>Campo di gioco</span><select data-k="campo">${opt(CAMPI_TORNEO, nuovo.campo)}</select></label>
       <div class="campo"><span>3. Chi gioca (ognuno con la sua ${sq === 'stato' ? 'squadra' : esc(sq)})</span>
         ${nuovo.persone.map((p, i) => `<div class="persona" data-i="${i}">${ban(p.stato)}
           <input type="text" data-p="nome" maxlength="16" placeholder="Nome" value="${esc(p.nome)}" aria-label="Nome della persona ${i + 1}">
@@ -488,7 +489,7 @@ export function apriCampionati(contenitore, opz = {}) {
       try {
         const pers = nuovo.persone.map((p, i) => ({ stato: p.stato, nome: p.nome.trim() || (nuovo.persone.length > 1 ? `Giocatore ${i + 1}` : 'Tu') }));
         const cont = nuovo.formato === 'mondiale' || nuovo.formato === 'fasefinale' || nuovo.area === 'tutto' ? null : nuovo.area;
-        const t = creaTorneo({ set: nuovo.set, formato: nuovo.formato, area: cont, umani: pers, andataRitorno: nuovo.andataRitorno, difficolta: nuovo.difficolta, ostacoli: nuovo.ostacoli,
+        const t = creaTorneo({ set: nuovo.set, formato: nuovo.formato, area: cont, umani: pers, andataRitorno: nuovo.andataRitorno, difficolta: nuovo.difficolta, ostacoli: nuovo.ostacoli, campo: nuovo.campo,
           squadre: nuovo.formato === 'campionato' ? +nuovo.squadreCamp : +nuovo.squadre, storico });
         arch.salva(t); ui.torneo = t; ui.vista = 'torneo'; ui.scheda = 'gironi'; ui.fase = ui.girone = null;
         ui.avviso = 'Sorteggio fatto! Ecco il tuo girone.';

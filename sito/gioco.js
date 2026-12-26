@@ -165,13 +165,20 @@ const arenaACaso = () => { const tutte = amb.arene || [], l = tutte.filter((a) =
 // carriera: campi, tavole e tappi si sbloccano con le stelle (gioco-carriera.js); prima che esista è tutto libero
 let carriera = null;
 const libero = (tipo, id) => !carriera || carriera.sbloccato(tipo, id);
-// Arena della partita: in rete la decide chi ha creato la stanza; nei tornei la finale si gioca allo stadio
-// e i tornei delle regioni italiane in piazza; altrimenti quella scelta nel menu (o una a caso).
+// Arena della partita: in rete la decide chi ha creato la stanza; nei tornei un campo a caso a ogni partita
+// (config.arena 'caso') o quello del menu (config.arena null); altrimenti quella scelta nel menu (o una a caso).
 function scegliArena() {
   if (typeof amb.impostaArena !== 'function') return;
   const c = P.torneo?.config;
   let id = P.rete?.config?.tavola?.arena;
-  if (!arenaValida(id) && c) {
+  if (!arenaValida(id) && c && c.arena === 'caso') {
+    // richiesta della persona: nei tornei un campo a caso a ogni partita, fra quelli sbloccati;
+    // col seme della partita, così riaprendola il campo resta lo stesso
+    const tutte = (amb.arene || []).filter((a) => arenaValida(a.id)), l = tutte.filter((a) => libero('arena', a.id)), x = l.length ? l : tutte;
+    if (x.length) id = x[Math.abs(Math.floor(Number(c.semeArena) || 0)) % x.length].id;
+    if (!(Number.isFinite(Number(c.semeArena)))) id = arenaACaso();
+  }
+  if (!arenaValida(id) && c && c.arena !== 'caso' && c.arena !== null) {
     const testo = `${c.fase || ''} ${c.titolo || ''}`;
     const finale = /finale/i.test(testo) && !/semifinal|quarti|ottavi|sedicesimi|3°|terzo|fase finale/i.test(testo);
     if (finale && arenaValida('stadio')) id = 'stadio';

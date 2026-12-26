@@ -308,6 +308,8 @@ const DIFFICOLTA = { facile: -0.18, normale: 0, difficile: 0.15 };
 export const OSTACOLI_TORNEO = Object.freeze([
   { id: 'no', nome: 'Nessuno' }, { id: '1', nome: '1 a partita' }, { id: '2', nome: '2 a partita' }, { id: '3', nome: '3 a partita' },
   { id: 'caso', nome: 'A caso (0–3)' }, { id: 'crescenti', nome: 'Crescono verso la finale (0→3)' }]);
+/** Campo delle partite del torneo: a caso a ogni partita (richiesta della persona) o quello scelto nel menu. */
+export const CAMPI_TORNEO = Object.freeze([{ id: 'caso', nome: 'A caso a ogni partita' }, { id: 'menu', nome: 'Quello scelto nel menu' }]);
 export const DIFFICOLTA_TORNEO = Object.freeze([
   { id: 'facile', nome: 'Avversari morbidi' }, { id: 'normale', nome: 'Normale' }, { id: 'difficile', nome: 'Avversari tosti' }]);
 
@@ -540,7 +542,7 @@ export function creaTorneo(o = {}) {
 
   const t = new Torneo({
     versione: 3, set: setId, id: o.id ?? `t${Date.now().toString(36)}${(contatore++).toString(36)}`, formato, nome: titolo,
-    continente, difficolta: o.difficolta ?? 'normale', ostacoli: OSTACOLI_TORNEO.some((x) => x.id === o.ostacoli) ? o.ostacoli : 'no', andataRitorno: !!o.andataRitorno, creato: new Date().toISOString(),
+    continente, difficolta: o.difficolta ?? 'normale', ostacoli: OSTACOLI_TORNEO.some((x) => x.id === o.ostacoli) ? o.ostacoli : 'no', campo: o.campo === 'menu' ? 'menu' : 'caso', andataRitorno: !!o.andataRitorno, creato: new Date().toISOString(),
     seme, rng: st.s, squadre, umani, fasi: [], piano: pianoTorneo(formato, scelti.length, { stile: fmt.piano }), finito: false, podio: null,
   }, { storico });
   t._costruisciFase(0, scelti);
@@ -831,7 +833,9 @@ export class Torneo {
     const g = (c) => { const s = this.d.squadre[c]; return { stato: c, nomeStato: s.nome, nome: s.umano ? s.giocatore : s.nome, tipo: s.umano ? 'umano' : 'bot', set: setDi(c) ?? this.d.set ?? 'stati', livello: s.umano ? null : s.livello, livelloBot: s.umano ? null : idLivelloBot(s.livello) }; };
     return { torneoId: this.d.id, partitaId: p.id, titolo: this.titoloPartita(p), torneo: this.d.nome, fase: f.nome,
       eliminazioneDiretta: f.tipo === 'eliminazione', giocatori: [g(p.casa), g(p.ospite)], contesto: this.contestoPartita(p),
-      ostacoli: this.ostacoliPartita(p) };  // numero 0–3: gli oggetti li sceglie il gameplay
+      ostacoli: this.ostacoliPartita(p),  // numero 0–3: gli oggetti li sceglie il gameplay
+      // campo: 'caso' = il gameplay lo estrae col numero semeArena (uguale per la stessa partita); null = quello del menu
+      arena: (this.d.campo ?? 'caso') === 'caso' ? 'caso' : null, semeArena: Math.floor(hash(`${this.d.seme}:arena:${p.id}`) * 2 ** 31) };
   }
 
   /** Quanti ostacoli nella partita (0–3), sempre uguale per la stessa partita (dal seme del torneo). */
